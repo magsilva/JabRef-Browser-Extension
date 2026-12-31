@@ -134,7 +134,44 @@ describe("access date", () => {
     vi.stubEnv("TZ", "America/Sao_Paulo");
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T01:23:04.004Z") });
 
-    const item = { ...paper, url: "https://example.org/", accessDate: getAccessDate() };
+    const item = {
+      ...paper,
+      DOI: undefined,
+      url: "https://example.org/",
+      accessDate: getAccessDate(),
+    };
     expect(await exportItems([item], mode)).toContain("\turldate = {2026-12-30},\n");
+  });
+});
+
+describe.each(["bibtex", "biblatex"])("url and urldate in %s", (mode) => {
+  const online = { ...paper, url: "https://example.org/paper", accessDate: "2026-12-30" };
+  const doi = "10.1145/3785367";
+
+  it.each([
+    ["an article", online],
+    ["a book", { ...online, itemType: "book" }],
+    ["a DOI in the extra field", { ...online, DOI: undefined, extra: `PMID: 1\nDOI: ${doi}` }],
+  ])("are omitted if there is a DOI: %s", async (_, item) => {
+    const bibtex = await exportItems([item], mode);
+    expect(bibtex).toContain(`doi = {${doi}}`);
+    expect(bibtex).not.toMatch(/^\turl(date)? = /m);
+    expect(item.url).toBe("https://example.org/paper");
+  });
+
+  it.each([
+    ["no DOI", {}],
+    ["an empty DOI", { DOI: "" }],
+    ["an unrelated extra field", { extra: "PMID: 1" }],
+  ])("are kept otherwise: %s", async (_, fields) => {
+    const bibtex = await exportItems([{ ...online, DOI: undefined, ...fields }], mode);
+    expect(bibtex).toContain("\turl = {https://example.org/paper},\n");
+    expect(bibtex).toContain("\turldate = {2026-12-30},\n");
+  });
+
+  it("are decided for each entry", async () => {
+    const bibtex = await exportItems([online, { ...online, DOI: undefined }], mode);
+    expect(bibtex.match(/^\turl = /gm)).toHaveLength(1);
+    expect(bibtex.match(/^\turldate = /gm)).toHaveLength(1);
   });
 });

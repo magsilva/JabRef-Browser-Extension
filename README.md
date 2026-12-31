@@ -70,6 +70,10 @@ Note that some classic BibTeX styles (e.g. `abbrv`) print articles with a `cross
 Acronyms and proper names in titles are exported in braces, e.g. `{HTML}` and `{Java}`, so that BibTeX styles keep their capitals.
 You can edit the list of proper names in the options of the extension.
 
+### URLs of publications with a DOI
+
+If an imported entry has a DOI, `url` and `urldate` are omitted, because the DOI already links to the publication.
+
 ## About this Add-On
 
 Internally, this browser extension uses the magic of Zotero's site translators.
