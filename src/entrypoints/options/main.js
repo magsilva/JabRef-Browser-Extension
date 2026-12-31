@@ -79,6 +79,7 @@ async function restoreOptions() {
     takeSnapshots: false,
     retrieveCitationCounts: false,
     linkJournals: true,
+    skipDuplicates: true,
     httpPort: DEFAULT_PORT,
     properNames: DEFAULT_PROPER_NAMES,
   });
@@ -88,6 +89,7 @@ async function restoreOptions() {
   console.log("takeSnapshots = " + options.takeSnapshots);
   console.log("retrieveCitationCounts = " + options.retrieveCitationCounts);
   console.log("linkJournals = " + options.linkJournals);
+  console.log("skipDuplicates = " + options.skipDuplicates);
   console.log("httpPort = " + options.httpPort);
   if (options.exportMode === ExportMode.BibLaTeX) {
     document.getElementById("exportBiblatex").checked = true;
@@ -114,6 +116,11 @@ async function restoreOptions() {
   } else {
     document.getElementById("linkJournalsOff").checked = true;
   }
+  if (options.skipDuplicates) {
+    document.getElementById("skipDuplicatesOn").checked = true;
+  } else {
+    document.getElementById("skipDuplicatesOff").checked = true;
+  }
 
   document.getElementById("portInput").value = options.httpPort;
   document.getElementById("properNames").value = options.properNames;
@@ -131,6 +138,7 @@ function saveOptions() {
   var takeSnapshots = document.getElementById("snapshotsOn").checked;
   var retrieveCitationCounts = document.getElementById("retrieveCitationCountsOn").checked;
   var linkJournals = document.getElementById("linkJournalsOn").checked;
+  var skipDuplicates = document.getElementById("skipDuplicatesOn").checked;
   var port = document.getElementById("portInput").value;
   const options = {
     exportMode: exportMode,
@@ -138,6 +146,7 @@ function saveOptions() {
     takeSnapshots: takeSnapshots,
     retrieveCitationCounts: retrieveCitationCounts,
     linkJournals: linkJournals,
+    skipDuplicates: skipDuplicates,
     httpPort: port,
   };
   browser.storage.sync.set(options);
@@ -185,6 +194,8 @@ async function init() {
 
   document.getElementById("linkJournalsOn").addEventListener("change", () => saveOptions());
   document.getElementById("linkJournalsOff").addEventListener("change", () => saveOptions());
+  document.getElementById("skipDuplicatesOn").addEventListener("change", () => saveOptions());
+  document.getElementById("skipDuplicatesOff").addEventListener("change", () => saveOptions());
 
   const properNames = document.getElementById("properNames");
   properNames.addEventListener("change", () => saveProperNames());

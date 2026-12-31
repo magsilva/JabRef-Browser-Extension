@@ -1,13 +1,17 @@
 import "./style.css";
 
+let closeTimer;
+
 browser.runtime.onMessage.addListener(function (message, _sender, _sendResponse) {
   console.debug("JabRef: Received message in popup:", message);
   if (message.popupClose) {
     // The popup should be closed
-    setTimeout(function () {
+    closeTimer = setTimeout(function () {
       window.close();
     }, 3000);
     console.log("JabRef: Popup closed");
+  } else if (message.duplicatesFound) {
+    showDuplicates(message.duplicatesFound, message.othersSent);
   } else if (message.onConvertToBibtex) {
     document.getElementById("status").innerHTML = "Converting to BibTeX...";
   } else if (message.onSendToJabRef) {
@@ -79,6 +83,37 @@ async function onPopupOpened() {
     console.error("Failed to send popupOpened message", e);
     showError(e.message);
   }
+}
+
+/** Tells which papers were not sent to JabRef. The popup stays open until the user confirms. */
+function showDuplicates(duplicates, othersSent) {
+  clearTimeout(closeTimer);
+  document.getElementById("status").hidden = true;
+
+  const [heading, text] =
+    duplicates.length === 1
+      ? ["This paper is already in JabRef", "It was not sent to JabRef again."]
+      : ["These papers are already in JabRef", "They were not sent to JabRef again."];
+  document.getElementById("duplicatesHeading").textContent = heading;
+  document.getElementById("duplicatesText").textContent = othersSent
+    ? `${text} The other references were sent.`
+    : text;
+  document.getElementById("duplicatesList").replaceChildren(
+    ...duplicates.map(({ title, key, criterion }) => {
+      const item = document.createElement("li");
+      const match = document.createElement("div");
+      match.className = "match";
+      const reason = criterion === "doi" ? "Same DOI" : "Same title and authors";
+      match.textContent = key ? `${reason} as ${key}` : reason;
+      item.append(title || "Untitled", match);
+      return item;
+    }),
+  );
+
+  document.getElementById("duplicates").hidden = false;
+  const button = document.getElementById("closeDuplicates");
+  button.addEventListener("click", () => window.close());
+  button.focus();
 }
 
 function showError(message) {
