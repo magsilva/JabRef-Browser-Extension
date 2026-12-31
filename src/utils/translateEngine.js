@@ -3,6 +3,7 @@ import {
   protectNamesInTitles,
   unprotectPluralEndings,
 } from "./properNames.js";
+import { withoutRedundantUrl } from "./redundantUrl.js";
 import { TranslateWeb } from "./translateWeb.js";
 import "./setupZotero.js";
 import "../../sources/zotero-translate/src/translator.js";
@@ -58,7 +59,7 @@ export async function exportItems(items, mode = "bibtex", properNames = DEFAULT_
   const translatorId = EXPORT_TRANSLATORS[mode] || EXPORT_TRANSLATORS.bibtex;
   const translate = new Zotero.Translate.Export();
   translate._translatorProvider = new TranslatorProvider();
-  translate.setItems(items);
+  translate.setItems(items.map(withoutRedundantUrl));
   translate.setTranslator(translatorId);
   await translate.translate();
   return unprotectPluralEndings(protectNamesInTitles(translate.string, properNames));
