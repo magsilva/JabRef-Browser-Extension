@@ -1,46 +1,21 @@
 /**
- * Links imported journal articles to an existing journal entry in JabRef.
+ * Links imported journal articles to an existing journal entry in JabRef, and conference papers to
+ * their proceedings (see proceedingsCrossref.js).
  *
  * If the current JabRef library holds an entry describing the journal of an article, the article
  * refers to it with `crossref` and omits the fields it inherits from there.
  */
 
+import { anyOf, findCandidates, issnCondition, normalize, quote } from "./jabrefSearch.js";
 import { ABBREVIATED_NAME, publisherPattern, similarJournalNames } from "./journalNames.js";
+import { findProceedingsEntry, withoutProceedingsFields } from "./proceedingsCrossref.js";
 
 const LOOKUP_TIMEOUT_MS = 3000;
 
 // Entry types that may describe a journal, most preferred first
 const JOURNAL_ENTRY_TYPES = ["journal", "misc"];
 
-// Reported by JabRef for entries without citation key
-const UNSET_CITATION_KEY = "{NONE}";
-
 const HAS_JOURNAL_NAME = '(journal != "" OR journaltitle != "")';
-
-function quote(value) {
-  return `"${value.replaceAll('"', '\\"')}"`;
-}
-
-function anyOf(conditions) {
-  return `(${conditions.join(" OR ")})`;
-}
-
-function normalize(value) {
-  return (value ?? "").replace(/\s+/g, " ").trim();
-}
-
-function issnCondition(item) {
-  const issns = (item.ISSN ?? "").match(/\b\d{4}-?\d{3}[\dX]\b/gi) ?? [];
-  if (!issns.length) return null;
-
-  const spellings = issns.flatMap((issn) => {
-    const digits = issn.replace("-", "");
-    return [`${digits.slice(0, 4)}-${digits.slice(4)}`, digits];
-  });
-  return anyOf(
-    [...new Set(spellings)].flatMap((issn) => [`issn = ${quote(issn)}`, `e-issn = ${quote(issn)}`]),
-  );
-}
 
 function nameCondition(name) {
   const value = normalize(name);
@@ -112,43 +87,6 @@ export function buildJournalQueries(item) {
   });
 }
 
-/**
- * Runs the queries against all libraries open in JabRef.
- *
- * @returns {Promise<Map<string, Set<string>>[]>} for each query, the ids of the libraries with a match by citation key
- */
-async function runQueries(queries, baseUrl, signal) {
-  const response = await fetch(`${baseUrl}libraries:query`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ queries }),
-    signal,
-  });
-  if (!response.ok) {
-    throw new Error(`JabRef library query failed (${response.status})`);
-  }
-
-  const { results } = await response.json();
-  return queries.map((_, index) => {
-    const librariesByKey = new Map();
-    for (const { libraryId, entryId } of results[index].matches) {
-      if (entryId === UNSET_CITATION_KEY) continue;
-      if (!librariesByKey.has(entryId)) librariesByKey.set(entryId, new Set());
-      librariesByKey.get(entryId).add(libraryId);
-    }
-    return librariesByKey;
-  });
-}
-
-async function isInCurrentLibrary(key, baseUrl, signal) {
-  const response = await fetch(`${baseUrl}libraries/current/entries/${encodeURIComponent(key)}`, {
-    headers: { Accept: "text/plain" },
-    cache: "no-store",
-    signal,
-  });
-  return response.ok;
-}
-
 /** The publisher of the item, which may only be given as part of the journal's name. */
 function publisherOf(item) {
   return (
@@ -156,32 +94,15 @@ function publisherOf(item) {
   );
 }
 
-/**
- * Checks what the entry with the given citation key provides.
- *
- * JabRef does not tell which of the open libraries is the current one. Thus, if several libraries
- * use the same citation key, a condition has to hold in each of them.
- */
-async function describeEntry(key, item, baseUrl, signal) {
-  const conditions = {
+/** Conditions telling what an entry provides for the given item. */
+function describingConditions(item) {
+  return {
     journal: HAS_JOURNAL_NAME,
     issn: issnCondition(item),
     publisher: 'publisher != ""',
     place: '(address != "" OR location != "")',
     samePublisher: publisherCondition(publisherOf(item)),
   };
-  const names = Object.keys(conditions).filter((name) => conditions[name]);
-  const hasKey = `citationkey ==! ${quote(key)}`;
-  const [all, ...matches] = await runQueries(
-    [hasKey, ...names.map((name) => `${hasKey} AND ${conditions[name]}`)],
-    baseUrl,
-    signal,
-  );
-
-  const libraries = all.get(key) ?? new Set();
-  const holds = (matching) =>
-    libraries.size > 0 && [...libraries].every((library) => matching.get(key)?.has(library));
-  return { libraries, ...Object.fromEntries(names.map((name, i) => [name, holds(matches[i])])) };
 }
 
 /**
@@ -196,34 +117,8 @@ export async function findJournalEntry(item, baseUrl, signal) {
   const queries = buildJournalQueries(item);
   if (!queries.length) return null;
 
-  const results = await runQueries(
-    queries.map(({ query }) => query),
-    baseUrl,
-    signal,
-  );
-
-  // Collect the candidates by citation key
-  const candidates = new Map();
-  queries.forEach(({ type, criterion }, index) => {
-    for (const [key, libraries] of results[index]) {
-      if (!candidates.has(key)) {
-        candidates.set(key, { key, types: new Set(), criteria: new Set(), libraries: new Set() });
-      }
-      const candidate = candidates.get(key);
-      candidate.types.add(type);
-      candidate.criteria.add(criterion);
-      libraries.forEach((library) => candidate.libraries.add(library));
-    }
-  });
-
-  const usable = [];
-  for (const candidate of candidates.values()) {
-    if (!(await isInCurrentLibrary(candidate.key, baseUrl, signal))) continue;
-    const provides = await describeEntry(candidate.key, item, baseUrl, signal);
-    // The key may belong to an unrelated entry in the current library
-    const isUnambiguous = [...provides.libraries].every((id) => candidate.libraries.has(id));
-    if (provides.journal && isUnambiguous) usable.push({ ...candidate, provides });
-  }
+  const candidates = await findCandidates(queries, describingConditions(item), baseUrl, signal);
+  const usable = candidates.filter(({ provides }) => provides.journal);
 
   const publisherMatches = ({ provides }) =>
     !normalize(item.publisher) || provides.samePublisher === true;
@@ -278,8 +173,32 @@ export function addCrossref(bibtex, key) {
   return bibtex.replace(/^\s*@\w+\{[^,\s]*/, (start) => `${start},\n\tcrossref = {${key}}`);
 }
 
+// How to link the types of items that are part of another entry
+const LINKED_TYPES = {
+  journalArticle: {
+    find: (item, _mode, baseUrl, signal) => findJournalEntry(item, baseUrl, signal),
+    // Articles of the same journal need only one lookup
+    parent: (item) => [item.ISSN, item.publicationTitle, item.journalAbbreviation, item.publisher],
+    withoutInherited: withoutInheritedFields,
+  },
+  conferencePaper: {
+    find: findProceedingsEntry,
+    parent: (item) => [
+      item.proceedingsTitle,
+      item.publicationTitle,
+      item.date,
+      item.ISBN,
+      item.ISSN,
+      item.series,
+      item.volume,
+    ],
+    withoutInherited: withoutProceedingsFields,
+  },
+};
+
 /**
- * Exports the items and links journal articles to their journal entry in JabRef, if there is one.
+ * Exports the items and links articles and conference papers to the entry of their journal or
+ * proceedings in JabRef, if there is one.
  *
  * Problems during the lookup never prevent the export; the items are then exported completely.
  *
@@ -290,23 +209,18 @@ export async function exportItemsWithCrossref(items, mode, baseUrl, exportItems)
   const lookups = new Map();
   try {
     for (const item of items) {
-      if (item.itemType !== "journalArticle") continue;
-      // Articles of the same journal need only one lookup
-      const journal = JSON.stringify([
-        item.ISSN,
-        item.publicationTitle,
-        item.journalAbbreviation,
-        item.publisher,
-      ]);
-      if (!lookups.has(journal)) {
+      const type = LINKED_TYPES[item.itemType];
+      if (!type) continue;
+      const parent = JSON.stringify([item.itemType, ...type.parent(item)]);
+      if (!lookups.has(parent)) {
         const signal = AbortSignal.timeout(LOOKUP_TIMEOUT_MS);
-        lookups.set(journal, await findJournalEntry(item, baseUrl, signal));
+        lookups.set(parent, await type.find(item, mode, baseUrl, signal));
       }
-      const entry = lookups.get(journal);
+      const entry = lookups.get(parent);
       if (entry) links.set(item, entry);
     }
   } catch (error) {
-    console.warn("JabRef: Journal lookup failed, exporting without further crossrefs", error);
+    console.warn("JabRef: Lookup failed, exporting without further crossrefs", error);
   }
 
   if (!links.size) return exportItems(items, mode);
@@ -315,7 +229,8 @@ export async function exportItemsWithCrossref(items, mode, baseUrl, exportItems)
   for (const item of items) {
     const link = links.get(item);
     if (link) {
-      const bibtex = await exportItems([withoutInheritedFields(item, link.covered)], mode);
+      const { withoutInherited } = LINKED_TYPES[item.itemType];
+      const bibtex = await exportItems([withoutInherited(item, link.covered)], mode);
       entries.push(addCrossref(bibtex, link.key));
     } else {
       entries.push(await exportItems([item], mode));

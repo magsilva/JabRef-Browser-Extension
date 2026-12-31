@@ -7,7 +7,7 @@
 
 // Different names of the same publisher. A publisher also counts as the same if its name contains
 // one of these as a whole word, e.g., "Association for Computing Machinery (ACM)" or "Elsevier BV".
-const PUBLISHERS = [
+export const PUBLISHERS = [
   ["ACM", "Association for Computing Machinery"],
   ["IEEE", "Institute of Electrical and Electronics Engineers"],
   ["SIAM", "Society for Industrial and Applied Mathematics"],
@@ -43,13 +43,13 @@ const SMALL_WORDS = new Set(
 );
 
 const SEPARATORS = " .,:;&/'’-";
-const SEPARATOR = `[${SEPARATORS}]+`;
+export const SEPARATOR = `[${SEPARATORS}]+`;
 const REST_OF_WORD = `[^()${SEPARATORS}]*`;
 const ACRONYM = "( ?[(][a-z]+[)])?";
 
-const oneOf = (alternatives) => `(${[...new Set(alternatives)].join("|")})`;
+export const oneOf = (alternatives) => `(${[...new Set(alternatives)].join("|")})`;
 
-function splitWords(name) {
+export function splitWords(name) {
   return Array.from(name.matchAll(/([\p{L}\p{N}]+)(\.?)/gu), ([, word, period]) => {
     const text = word.toLowerCase();
     return { text, isAbbreviated: period !== "" || KNOWN_ABBREVIATIONS.has(text) };
@@ -57,7 +57,7 @@ function splitWords(name) {
 }
 
 /** Allows the letters of the word to be written without their accents. */
-function spell(word) {
+export function spell(word) {
   return word.normalize("NFC").replace(/[^a-z0-9]/g, (letter) => {
     const base = letter.normalize("NFD")[0];
     return base === letter ? letter : `[${letter}${base}]`;
@@ -94,7 +94,7 @@ function similarWord({ text, isAbbreviated }) {
   ]);
 }
 
-function toWordPattern(names) {
+export function toWordPattern(names) {
   return names.map((name) =>
     splitWords(name)
       .map(({ text }) => spell(text))
