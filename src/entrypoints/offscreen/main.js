@@ -9,12 +9,13 @@ function withDocumentLocation(doc, url) {
   const location = new URL(url);
 
   return new Proxy(doc, {
-    get(target, prop, receiver) {
+    get(target, prop) {
       if (prop === "location") {
         return location;
       }
 
-      const value = Reflect.get(target, prop, receiver);
+      // The getters of the document only work on the document itself, not on the proxy
+      const value = Reflect.get(target, prop, target);
       return typeof value === "function" ? value.bind(target) : value;
     },
     getOwnPropertyDescriptor(target, prop) {
@@ -36,17 +37,16 @@ function createTranslator(info) {
     throw new Error(`Translator ${info?.label ?? "unknown"} is missing a path`);
   }
 
+  // The constructor removes the path from info
+  const { path } = info;
   const translator = new Zotero.Translator(info);
-  translator.file = {
-    path: info.path,
-  };
+  translator.file = { path };
   return translator;
 }
 
-browser.runtime.onMessage.addListener(async (msg, sender, sendResponse) => {
-  if (!msg || msg.type !== "runTranslators") return;
-  const { url, translatorsInfo } = msg;
+async function runTranslators({ url, translatorsInfo }) {
   try {
+    setupTranslationContext();
     const resp = await fetch(url, { credentials: "omit" });
     const html = await resp.text();
 
@@ -62,14 +62,32 @@ browser.runtime.onMessage.addListener(async (msg, sender, sendResponse) => {
 
     if (result?.items) {
       await browser.runtime.sendMessage({ type: "offscreenResult", url, items: result.items });
-      sendResponse({ ok: true });
+      return { ok: true };
     } else {
       await browser.runtime.sendMessage({ type: "offscreenResult", url, items: null });
-      sendResponse({ ok: true, result: null });
+      return { ok: true, result: null };
     }
   } catch (e) {
     await browser.runtime.sendMessage({ type: "offscreenResult", url, error: String(e) });
-    sendResponse({ ok: false, error: String(e) });
+    return { ok: false, error: String(e) };
   }
+}
+
+async function runExport({ items, mode }) {
+  try {
+    return { bibtex: await exportItems(items, mode) };
+  } catch (e) {
+    return { error: String(e) };
+  }
+}
+
+const HANDLERS = { runTranslators, exportItems: runExport };
+
+browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  const handler = HANDLERS[msg?.type];
+  // Leave other messages to the background script
+  if (!handler) return;
+  handler(msg).then(sendResponse);
+  // Keep the channel open for the asynchronous response
   return true;
 });
