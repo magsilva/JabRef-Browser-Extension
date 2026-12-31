@@ -2,7 +2,6 @@ import { requestFromPage } from "./pageRequest.js";
 
 // PDFs can be large and publishers slow
 const TIMEOUT = 120_000;
-const MAX_NAME_LENGTH = 150;
 
 /** Returns the addresses of the PDFs of the item, in the order of the translator's preference. */
 export function pdfUrlsOf(item, pageUrl) {
@@ -24,8 +23,7 @@ export function pdfFileName({ title }) {
     .replace(/[\p{Cc}\s]+/gu, " ")
     .replace(/[*?"<>]/g, "")
     .replace(/[\\/|%~]/g, "_");
-  const shortened = Array.from(name).slice(0, MAX_NAME_LENGTH).join("");
-  return `${shortened.replace(/^[\s.]+|[\s.]+$/g, "") || "paper"}.pdf`;
+  return `${name.replace(/^[\s.]+|[\s.]+$/g, "") || "paper"}.pdf`;
 }
 
 /**

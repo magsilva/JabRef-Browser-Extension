@@ -29,7 +29,7 @@ describe("pdfFileName", () => {
     [{ title: "a/b\\c\n\u200Bd.pdf" }, "a_b_c d.pdf"],
     [{ title: "..." }, "paper.pdf"],
     [{}, "paper.pdf"],
-    [{ title: "x".repeat(500) }, `${"x".repeat(150)}.pdf`],
+    [{ title: "x".repeat(500) }, `${"x".repeat(500)}.pdf`],
   ])("for %j is %s", (item, expected) => {
     expect(pdfFileName(item)).toBe(expected);
   });
