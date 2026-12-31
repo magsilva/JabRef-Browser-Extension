@@ -3,7 +3,13 @@
  */
 
 import { anyOf, findCandidates, normalize, quote } from "./jabrefSearch.js";
-import { similarProceedingsNames, yearsIn } from "./proceedingsNames.js";
+import {
+  namedVolumePattern,
+  similarProceedingsNames,
+  volumeIn,
+  volumeSpellings,
+  yearsIn,
+} from "./proceedingsNames.js";
 
 const ENTRY_TYPE = "proceedings";
 
@@ -14,6 +20,24 @@ function booktitleOf(item) {
 function yearOf(item) {
   const [year] = yearsIn(item.date);
   return year ?? yearsIn(booktitleOf(item))[0];
+}
+
+/** The volume of a paper whose booktitle contains its number, e.g. "V. 1". */
+function numberedVolumeOf(item) {
+  const volume = volumeIn(booktitleOf(item));
+  return volume && (normalize(item.volume) || String(volume));
+}
+
+/** Is fulfilled by entries for the volume that the booktitle names, but not by those for all volumes. */
+function namedVolumeCondition(item) {
+  const volume = volumeIn(booktitleOf(item));
+  if (!volume) return null;
+  const pattern = quote(namedVolumePattern(volume));
+  return anyOf([
+    ...volumeSpellings(volume).map((spelling) => `volume == ${quote(spelling)}`),
+    `booktitle =~ ${pattern}`,
+    `title =~ ${pattern}`,
+  ]);
 }
 
 function yearCondition(year) {
@@ -73,7 +97,7 @@ export function buildProceedingsQueries(item) {
  * Finds the entry of the proceedings containing the given paper in the current JabRef library.
  *
  * The booktitle of the paper is compared to the booktitle of the proceedings and, if there is no such
- * entry, to their title and year. Nothing is returned if the match is ambiguous.
+ * entry, to their title and year. Entries naming the volume of the paper are preferred. Nothing is returned if the match is ambiguous.
  *
  * @param {string} mode the format of the export, "bibtex" or "biblatex"
  * @returns {Promise<{key: string, covered: Record<string, boolean>} | null>}
@@ -85,25 +109,38 @@ export async function findProceedingsEntry(item, mode, baseUrl, signal) {
   // BibTeX only inherits fields of the same name. BibLaTeX uses the title of the proceedings as
   // booktitle, and treats address as an alias of location.
   const isBiblatex = mode === "biblatex";
-  const conditions = {
+  const volume = numberedVolumeOf(item);
+  const provided = {
     booktitle: isBiblatex ? '(title != "" OR booktitle != "")' : 'booktitle != ""',
     publisher: 'publisher != ""',
     place: isBiblatex ? '(address != "" OR location != "")' : 'address != ""',
     editor: 'editor != ""',
-    volume: 'volume != ""',
+    // The paper must not inherit the number of another volume
+    volume: volume ? `volume == ${quote(volume)}` : 'volume != ""',
+  };
+  const conditions = {
+    ...provided,
+    namedVolume: namedVolumeCondition(item),
+    noVolume: 'volume = ""',
   };
   const candidates = await findCandidates(queries, conditions, baseUrl, signal);
-  const matches =
+  const named = candidates.filter(({ provides }) => provides.namedVolume);
+  const preferred = named.length ? named : candidates;
+  let matches =
     queries
-      .map(({ criterion }) => candidates.filter(({ criteria }) => criteria.has(criterion)))
+      .map(({ criterion }) => preferred.filter(({ criteria }) => criteria.has(criterion)))
       .find((stage) => stage.length) ?? [];
+  if (volume && matches.length > 1) {
+    // The others may be entries of other volumes
+    matches = matches.filter(({ provides }) => provides.noVolume);
+  }
   if (matches.length !== 1) return null;
 
   const [{ key, provides }] = matches;
   return {
     key,
     covered: Object.fromEntries(
-      Object.keys(conditions).map((name) => [name, provides[name] === true]),
+      Object.keys(provided).map((name) => [name, provides[name] === true]),
     ),
   };
 }
@@ -112,6 +149,7 @@ export async function findProceedingsEntry(item, mode, baseUrl, signal) {
  * Returns a copy of the paper without the fields it inherits from its proceedings.
  *
  * ISBN, ISSN and series describe the proceedings, not the paper. Thus, they are always removed.
+ * The number of the volume moves from the booktitle to its own field.
  */
 export function withoutProceedingsFields(item, covered) {
   const result = { ...item };
@@ -124,7 +162,12 @@ export function withoutProceedingsFields(item, covered) {
   }
   if (covered.publisher) delete result.publisher;
   if (covered.place) delete result.place;
-  if (covered.volume) delete result.volume;
+  if (covered.volume) {
+    delete result.volume;
+  } else {
+    const volume = numberedVolumeOf(item);
+    if (volume) result.volume = volume;
+  }
   if (covered.editor && result.creators) {
     result.creators = result.creators.filter(({ creatorType }) => creatorType !== "editor");
   }

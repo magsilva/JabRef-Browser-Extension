@@ -81,8 +81,9 @@ For example, papers with the booktitle _2nd International Conference on AI Found
 - The `booktitle` of the proceedings is compared first. If there is no match, their `title` and `year` have to match.
 - What precedes the name of the conference is optional: "Proceedings of the", the year, the edition and organizers such as ACM or IEEE. So is the acronym at the end. If both names contain them, they must not contradict each other.
 - The year has to be the same (in `year`, `date` or, if both are missing, in the name), unless the `booktitle` is identical and names an edition or year.
-- Companion volumes and workshops are distinguished from the main proceedings. "V. 1" is optional, but papers in "V. 2" are only linked to proceedings that name this volume.
+- Companion volumes and workshops are distinguished from the main proceedings. Numbered volumes such as "V. 1" and "V. 2" are linked to an entry for that volume or, if there is none, to an entry that names no volume.
 - `isbn`, `issn` and `series` are always omitted. `booktitle`, `publisher`, `address`, `editor` and `volume` are only omitted if the proceedings provide them.
+- If the `booktitle` ends with the number of the volume, the paper gets it as `volume`, e.g. `volume = {1}` for "V. 1", unless the proceedings provide the same `volume`.
 - BibTeX does not use the `title` of the proceedings as `booktitle`. Thus, the paper keeps its `booktitle` unless the proceedings have one, too. BibLaTeX does not need it.
 - If there is no match, or more than one, the paper is imported with all its fields.
 

@@ -96,8 +96,13 @@ const VOLUME_AT_END = new RegExp(
   "i",
 );
 
+/** The ways to write the number of a volume, e.g. ["2", "ii"]. */
+export function volumeSpellings(volume) {
+  return [String(volume), ROMAN_NUMERALS[volume - 1]].filter(Boolean);
+}
+
 function volumePattern(volume) {
-  const number = oneOf([volume, ROMAN_NUMERALS[volume - 1]].filter(Boolean));
+  const number = oneOf(volumeSpellings(volume));
   return `[(]?(volume|vol|v|part|pt)[.]? ?${number}(: [^()]*)?[)]?`;
 }
 
@@ -126,6 +131,20 @@ function takeTrailingAcronym(name) {
   return { rest, acronym, volume };
 }
 
+function withoutLabel(name) {
+  return (name ?? "").trim().replace(/^[\w/&-]+\s*['’‘]\d\d:\s*/, "");
+}
+
+/** The number at the end of the name, e.g. 2 for "V. 2" or "Part II". */
+export function volumeIn(name) {
+  return takeTrailingAcronym(withoutLabel(name)).volume;
+}
+
+/** Matches names containing the given number of a volume. */
+export function namedVolumePattern(volume) {
+  return `[ .,:;–—-]${volumePattern(volume)}([ .,:;–—-]|$)`;
+}
+
 /** The years mentioned in the name of the proceedings. */
 export function yearsIn(name) {
   return (name ?? "").match(/\b(19|20)\d\d\b/g) ?? [];
@@ -136,15 +155,14 @@ export function yearsIn(name) {
  *
  * What precedes the name of the conference is optional, i.e., "Proceedings of the", the year, the
  * edition and the organizers. So is the acronym behind it. If the other name contains any of them, it
- * must not contradict the given one. The first volume is the same as proceedings without a number,
- * but any other volume has to be named, as it is a separate publication. As a conference has the same
- * name each year, the year has to be compared as well.
+ * must not contradict the given one. The same applies to the number of the volume, as all volumes may
+ * share one entry. Without a number, only the first volume is considered to be the same. As a
+ * conference has the same name each year, the year has to be compared as well.
  *
  * @returns {{same: string, other: string | null} | null} names have to match `same`, but not `other`
  */
 export function similarProceedingsNames(name, year) {
-  const withoutLabel = (name ?? "").trim().replace(/^[\w/&-]+\s*['’‘]\d\d:\s*/, "");
-  const { rest, acronym, volume = 1 } = takeTrailingAcronym(withoutLabel);
+  const { rest, acronym, volume = 1 } = takeTrailingAcronym(withoutLabel(name));
   const words = splitWords(rest).map(({ text }) => text);
   let { rest: core, edition, sponsors } = takeLeadingWords(words);
   if (core.length < 2) {
@@ -177,19 +195,14 @@ export function similarProceedingsNames(name, year) {
     ...(knownAcronym ? [knownAcronym] : []),
     fullYear,
     "proceedings",
-    ...(volume === 1 ? [volumePattern(1)] : []),
+    volumePattern(volume),
   ]);
-  const optionalTrailing = `([ .,:;–—-]+${trailing})*`;
-  const end =
-    volume === 1
-      ? optionalTrailing
-      : `${optionalTrailing}[ .,:;–—-]+${volumePattern(volume)}${optionalTrailing}`;
   const separator = `${SEPARATOR}((and|the)${SEPARATOR})*`;
   const isSeparateVolume = new RegExp(SEPARATE_VOLUME, "i").test(name);
   return {
     same: `^(${anyAcronym}${anyYear}: )?(${leading}${SEPARATOR})*${core
       .map(spell)
-      .join(separator)}${end}[.]?$`,
+      .join(separator)}([ .,:;–—-]+${trailing})*[.]?$`,
     other: isSeparateVolume ? null : SEPARATE_VOLUME,
   };
 }

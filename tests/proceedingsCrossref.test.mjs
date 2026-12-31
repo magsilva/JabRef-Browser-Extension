@@ -141,17 +141,49 @@ describe("findProceedingsEntry", () => {
     ["V. 2", " (SIGCSE 2025) Vol. 2", true],
     ["Part II", " V. 2 (SIGCSE 2025)", true],
     ["(Volume 2: Short Papers)", " (Volume 2: Short Papers)", true],
-    ["V. 2", "", false],
-    ["V. 2", " (SIGCSE 2025)", false],
+    ["V. 2", "", true],
+    ["V. 2", " (SIGCSE 2025)", true],
     ["V. 2", " V. 1", false],
     ["V. 1", " V. 2", false],
     ["V. 1", " V. 12", false],
     ["", " V. 2", false],
-    ["(Volume 2: Short Papers)", "", false],
+    ["(Volume 2: Short Papers)", "", true],
+    ["(Volume 2: Short Papers)", " (Volume 1: Long Papers)", false],
   ])("compares volumes: %j and %j", async (volume, other, isSame) => {
     openInJabRef([{ ...forge, title: `${sigcse}${other}` }]);
     const key = await findKey({ proceedingsTitle: `Proceedings of the ${sigcse} ${volume}` });
     expect(key).toBe(isSame ? forge.key : undefined);
+  });
+
+  it("prefers the entry of the volume over that of all volumes", async () => {
+    const shared = { ...forge, key: "all", booktitle: sigcse };
+    const proceedingsTitle = `Proceedings of the ${sigcse} V. 2`;
+    for (const second of [
+      { ...forge, key: "second", title: `${sigcse} V. 2` },
+      { ...forge, key: "second", booktitle: sigcse, volume: "2" },
+      { ...forge, key: "second", booktitle: sigcse, volume: "II" },
+    ]) {
+      openInJabRef([shared, second]);
+      expect(await findKey({ proceedingsTitle })).toBe("second");
+      expect(await findKey({ proceedingsTitle: `${sigcse} V. 1` })).toBe("all");
+    }
+  });
+
+  it.each([
+    ["V. 1", undefined, undefined, "1"],
+    ["V. 2", undefined, undefined, "2"],
+    ["Part II", undefined, undefined, "2"],
+    ["V. 2", undefined, "1", "2"],
+    ["V. 2", undefined, "2", undefined],
+    ["Part II", "14002", undefined, "14002"],
+    ["", undefined, undefined, undefined],
+    ["", "3", undefined, "3"],
+    ["", "3", "4", undefined],
+  ])("sets the volume: %j, paper %s, proceedings %s", async (name, own, provided, expected) => {
+    openInJabRef([{ ...forge, booktitle: sigcse, volume: provided }]);
+    const item = { ...paper, proceedingsTitle: `${sigcse} ${name}`, volume: own };
+    const { covered } = await find(item);
+    expect(withoutProceedingsFields(item, covered).volume).toBe(expected);
   });
 
   it("only considers proceedings, and does not choose between equally good matches", async () => {
