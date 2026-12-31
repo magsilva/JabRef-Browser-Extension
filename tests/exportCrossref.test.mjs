@@ -67,6 +67,63 @@ describe("export with crossref", () => {
   });
 });
 
+describe("braces in titles", () => {
+  const titles = [
+    // Capitalized words
+    [
+      "Accessibility Education for Software Engineers: Evaluating the Impact of Game-Based Learning",
+      "Accessibility Education for Software Engineers: Evaluating the Impact of Game-Based Learning",
+    ],
+    [
+      "Teaching HTML and UML-Based APIs in LaTeX",
+      "Teaching {HTML} and {UML}-Based {API}s in {LaTeX}",
+    ],
+    [
+      "Java and Python-Based Courses: Python's Role in Latin America",
+      "{Java} and {Python}-Based Courses: {Python}'s Role in {Latin America}",
+    ],
+    ["From C++ and C# to R: A Study", "From {C++} and {C\\#} to {R}: A Study"],
+    [
+      "IDEs, GPUs, PhDs and Mobile OSes: DevOps for <i>LLMs</i> on AWS",
+      "{IDE}s, {GPU}s, {PhD}s and Mobile {OS}es: {DevOps} for \\textit{{LLM}s} on {AWS}",
+    ],
+    ["APIs", "{API}s"],
+    ["Managing R&D & Javanese Culture", "Managing R\\&D \\& Javanese Culture"],
+    ["The <i>Java</i> Way in JavaScript", "The \\textit{Java} Way in {JavaScript}"],
+    // Only names are capitalized
+    [
+      "A study of novice programmers using Greenfoot: The case of students in Maringá",
+      "A study of novice programmers using {Greenfoot}: The case of students in {Maringá}",
+    ],
+  ];
+
+  it.each(["bibtex", "biblatex"])("keep the braces of the field in %s", async (mode) => {
+    const bibtex = await exportItems([{ ...paper, tags: [{ tag: "APIs" }] }], mode);
+    expect(bibtex).toMatch(/\tkeywords = \{(APIs|\{API\}s)\},\n/);
+  });
+
+  it.each(["bibtex", "biblatex"])("use the configured names in %s", async (mode) => {
+    const title = "GitHub Copilot, Scratch, C# and Q&A.Net (Beta) at Coca-Cola for Java Courses";
+    const names = "Scratch,GitHub  Copilot\nC#, , Q&A.Net (Beta), Coca-Cola, [a-z]*|\\";
+    const withNames = await exportItems([{ ...paper, title }], mode, names);
+    expect(withNames).toContain(
+      "\ttitle = {{GitHub Copilot}, {Scratch}, {C\\#} and {Q\\&A.Net (Beta)} at {Coca-Cola} for Java Courses},\n",
+    );
+    const withoutNames = await exportItems([{ ...paper, title }], mode, "");
+    expect(withoutNames).toContain(
+      "\ttitle = {{GitHub} Copilot, Scratch, C\\# and Q\\&A.Net (Beta) at Coca-Cola for Java Courses},\n",
+    );
+  });
+
+  describe.each(["bibtex", "biblatex"])("in %s", (mode) => {
+    it.each(titles)("only protect acronyms and names: %s", async (title, expected) => {
+      const bibtex = await exportItems([{ ...paper, title, shortTitle: title }], mode);
+      expect(bibtex).toContain(`\ttitle = {${expected}},\n`);
+      expect(bibtex).toContain(`\tshorttitle = {${expected}},\n`);
+    });
+  });
+});
+
 describe("access date", () => {
   afterEach(() => {
     vi.useRealTimers();

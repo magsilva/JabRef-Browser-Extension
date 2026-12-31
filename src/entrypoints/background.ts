@@ -1,5 +1,7 @@
 import { defineBackground } from "wxt/utils/define-background";
 
+import { DEFAULT_PROPER_NAMES } from "../utils/properNames.js";
+
 const browserAction = browser.pageAction || browser.action;
 browserAction.show = browserAction.show || browserAction.enable;
 
@@ -394,7 +396,10 @@ export default defineBackground({
     }
 
     async function runExport(items, mode) {
-      if (!browser.offscreen) return exportItems(items, mode);
+      const { properNames } = await browser.storage.sync.get({
+        properNames: DEFAULT_PROPER_NAMES,
+      });
+      if (!browser.offscreen) return exportItems(items, mode, properNames);
 
       // Service workers cannot load translators, since import() is not available there.
       // Thus, Chrome also exports in the offscreen document.
@@ -403,6 +408,7 @@ export default defineBackground({
         type: "exportItems",
         items,
         mode,
+        properNames,
       });
       if (error) throw new Error(error);
       return bibtex;

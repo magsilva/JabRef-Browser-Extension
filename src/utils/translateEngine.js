@@ -1,3 +1,8 @@
+import {
+  DEFAULT_PROPER_NAMES,
+  protectNamesInTitles,
+  unprotectPluralEndings,
+} from "./properNames.js";
 import { TranslateWeb } from "./translateWeb.js";
 import "./setupZotero.js";
 import "../../sources/zotero-translate/src/translator.js";
@@ -45,7 +50,7 @@ export async function createTranslateEngine(location) {
   };
 }
 
-export async function exportItems(items, mode = "bibtex") {
+export async function exportItems(items, mode = "bibtex", properNames = DEFAULT_PROPER_NAMES) {
   if (!Array.isArray(items) || !items.length) {
     throw new Error("No items provided for export");
   }
@@ -56,7 +61,7 @@ export async function exportItems(items, mode = "bibtex") {
   translate.setItems(items);
   translate.setTranslator(translatorId);
   await translate.translate();
-  return translate.string;
+  return unprotectPluralEndings(protectNamesInTitles(translate.string, properNames));
 }
 
 /**

@@ -38,6 +38,19 @@ label {
   text-align: center;
 }
 
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  resize: vertical;
+}
+
+.hint {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: #666;
+}
+
 input[type="radio"] {
   vertical-align: middle;
   -moz-appearance: none;

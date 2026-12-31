@@ -65,6 +65,11 @@ For example, articles of the _ACM Transactions on Computing Education_ are linke
 This requires JabRef 6.0 or later with its HTTP server enabled. You can turn it off in the options of the extension.
 Note that some classic BibTeX styles (e.g. `abbrv`) print articles with a `crossref` differently: they cite the journal entry and omit volume, number and year.
 
+### Braces in titles
+
+Acronyms and proper names in titles are exported in braces, e.g. `{HTML}` and `{Java}`, so that BibTeX styles keep their capitals.
+You can edit the list of proper names in the options of the extension.
+
 ## About this Add-On
 
 Internally, this browser extension uses the magic of Zotero's site translators.
