@@ -282,7 +282,7 @@ export default defineBackground({
     async function saveAsWebpage(tab) {
       var title = tab.title;
       var url = tab.url;
-      var date = new Date().toISOString();
+      var date = getAccessDate();
 
       // Construct a manual Bibtex Entry for the webpage
       var bibtexString = `@misc{,\
@@ -297,7 +297,7 @@ export default defineBackground({
       var title = tab.title.replace(".pdf", "");
       var url = tab.url;
       var urlEscaped = tab.url.replace(":", "\\:");
-      var date = new Date().toISOString();
+      var date = getAccessDate();
 
       // Construct a manual Bibtex Entry for the PDF
       var bibtexString = `@misc{,\
@@ -440,9 +440,9 @@ export default defineBackground({
           }
         }
 
-        // Fix date string
+        // Fix date string: the exporters need a date without time
         if (item.accessDate) {
-          item.accessDate = new Date().toISOString();
+          item.accessDate = getAccessDate();
         }
       }
     }
