@@ -74,6 +74,10 @@ You can edit the list of proper names in the options of the extension.
 
 If an imported entry has a DOI, `url` and `urldate` are omitted, because the DOI already links to the publication.
 
+### Short titles
+
+`shorttitle` is only exported if the website provides a short title. It is not derived from the title.
+
 ### PDF files
 
 By default, the links to PDFs and other attached files are exported in the `file` field, so that JabRef can download them.
