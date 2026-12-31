@@ -7293,6 +7293,19 @@
     "maxVersion": ""
   },
   {
+    "path": "translators/SBC Online Library.js",
+    "label": "SBC Online Library",
+    "translatorID": "5a4acf5c-2a8d-4dd5-8b4c-0d2f4a5f0c51",
+    "target": "^https?://(journals-)?sol\\.sbc\\.org\\.br/(index\\.php/)?[^/]+/article/view/\\d+",
+    "browserSupport": "gcsibv",
+    "translatorType": 4,
+    "creator": "JabRef",
+    "priority": 100,
+    "lastUpdated": "2026-12-31 20:30:00",
+    "minVersion": "3.0",
+    "maxVersion": ""
+  },
+  {
     "path": "translators/sbn.it.js",
     "label": "sbn.it",
     "translatorID": "4c272290-7ac4-433e-862d-244884ed285a",

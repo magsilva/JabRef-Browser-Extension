@@ -53,6 +53,11 @@ If your current JabRef library already contains a paper, the extension tells you
 
 This requires JabRef 6.0 or later with its HTTP server enabled, and a library that has been saved to a file. You can turn it off in the options of the extension. It does not apply to PDF files and to websites that are imported as a simple reference.
 
+### SBC Online Library
+
+Papers of the [SBC Online Library](https://sol.sbc.org.br/) (SOL) are read directly from the page of the article, for both journals and conference proceedings.
+The abstract is imported in the language of the paper, along with all of its keywords.
+
 ### Link articles to journal entries
 
 If your current JabRef library contains an entry for the journal of an imported article, the article refers to it with `crossref` and omits the fields it inherits (`journal`, `issn`, `publisher`, `address`).
