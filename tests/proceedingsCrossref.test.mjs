@@ -139,14 +139,8 @@ describe("findProceedingsEntry", () => {
   });
 
   it("reports what the proceedings provide", async () => {
-    const item = {
-      ...paper,
-      ISBN: "979-8-4007-1111-1",
-      series: "FORGE '25",
-      volume: "3",
-    };
     openInJabRef([forge]);
-    expect(Object.values((await find(item)).covered)).toEqual(Array(8).fill(false));
+    expect(Object.values((await find()).covered)).toEqual(Array(5).fill(false));
 
     openInJabRef([
       {
@@ -155,20 +149,15 @@ describe("findProceedingsEntry", () => {
         publisher: "IEEE",
         location: "Ottawa, Canada",
         editor: "Doe, Jane",
-        isbn: "9798400711111",
-        series: "Forge '25",
         volume: "4",
       },
     ]);
-    expect((await find(item)).covered).toEqual({
+    expect((await find()).covered).toEqual({
       booktitle: true,
       publisher: true,
       place: false,
       editor: true,
-      isbn: true,
-      issn: false,
-      series: true,
-      volume: false,
+      volume: true,
     });
   });
 
@@ -180,13 +169,16 @@ describe("findProceedingsEntry", () => {
 });
 
 describe("withoutProceedingsFields", () => {
-  it("removes only covered fields and leaves the item untouched", () => {
+  it("removes covered fields, ISBN, ISSN and series, and leaves the item untouched", () => {
     const author = { lastName: "A", creatorType: "author" };
     const item = {
       ...paper,
       publisher: "ACM",
       place: "New York",
       ISBN: "1",
+      ISSN: "2",
+      series: "S",
+      volume: "3",
       creators: [author, { lastName: "E", creatorType: "editor" }],
     };
     const copy = structuredClone(item);
@@ -195,7 +187,7 @@ describe("withoutProceedingsFields", () => {
       title: paper.title,
       date: paper.date,
       publisher: "ACM",
-      ISBN: "1",
+      volume: "3",
       creators: [author],
     });
     expect(item).toEqual(copy);

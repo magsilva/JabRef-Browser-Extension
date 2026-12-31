@@ -183,15 +183,7 @@ const LINKED_TYPES = {
   },
   conferencePaper: {
     find: findProceedingsEntry,
-    parent: (item) => [
-      item.proceedingsTitle,
-      item.publicationTitle,
-      item.date,
-      item.ISBN,
-      item.ISSN,
-      item.series,
-      item.volume,
-    ],
+    parent: (item) => [item.proceedingsTitle, item.publicationTitle, item.date],
     withoutInherited: withoutProceedingsFields,
   },
 };

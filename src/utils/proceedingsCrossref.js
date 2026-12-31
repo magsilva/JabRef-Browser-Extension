@@ -2,7 +2,7 @@
  * Finds the proceedings of imported conference papers in JabRef.
  */
 
-import { anyOf, findCandidates, issnCondition, normalize, quote } from "./jabrefSearch.js";
+import { anyOf, findCandidates, normalize, quote } from "./jabrefSearch.js";
 import { similarProceedingsNames, yearsIn } from "./proceedingsNames.js";
 
 const ENTRY_TYPE = "proceedings";
@@ -23,19 +23,6 @@ function yearCondition(year) {
 function similarCondition(field, { same, other }) {
   const condition = `${field} =~ ${quote(same)}`;
   return other ? `(${condition} AND ${field} !=~ ${quote(other)})` : condition;
-}
-
-/** Is only fulfilled if the field contains one of the ISBNs, with or without hyphens. */
-function isbnCondition(item) {
-  const isbns = (item.ISBN ?? "").match(/\b\d(?:-?\d){8}(?:(?:-?\d){3})?-?[\dX]\b/gi) ?? [];
-  if (!isbns.length) return null;
-  const pattern = isbns.map((isbn) => [...isbn.replaceAll("-", "")].join("-?")).join("|");
-  return `isbn =~ ${quote(`(^|[^0-9])(${pattern})([^0-9]|$)`)}`;
-}
-
-function sameValueCondition(field, value) {
-  const text = normalize(value);
-  return text ? `${field} == ${quote(text)}` : null;
 }
 
 /**
@@ -93,10 +80,7 @@ export async function findProceedingsEntry(item, mode, baseUrl, signal) {
     publisher: 'publisher != ""',
     place: isBiblatex ? '(address != "" OR location != "")' : 'address != ""',
     editor: 'editor != ""',
-    isbn: isbnCondition(item),
-    issn: issnCondition(item),
-    series: sameValueCondition("series", item.series),
-    volume: sameValueCondition("volume", item.volume),
+    volume: 'volume != ""',
   };
   const candidates = await findCandidates(queries, conditions, baseUrl, signal);
   const matches =
@@ -116,18 +100,20 @@ export async function findProceedingsEntry(item, mode, baseUrl, signal) {
 
 /**
  * Returns a copy of the paper without the fields it inherits from its proceedings.
+ *
+ * ISBN, ISSN and series describe the proceedings, not the paper. Thus, they are always removed.
  */
 export function withoutProceedingsFields(item, covered) {
   const result = { ...item };
+  delete result.ISBN;
+  delete result.ISSN;
+  delete result.series;
   if (covered.booktitle) {
     delete result.proceedingsTitle;
     delete result.publicationTitle;
   }
   if (covered.publisher) delete result.publisher;
   if (covered.place) delete result.place;
-  if (covered.isbn) delete result.ISBN;
-  if (covered.issn) delete result.ISSN;
-  if (covered.series) delete result.series;
   if (covered.volume) delete result.volume;
   if (covered.editor && result.creators) {
     result.creators = result.creators.filter(({ creatorType }) => creatorType !== "editor");

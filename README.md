@@ -82,7 +82,7 @@ For example, papers with the booktitle _2nd International Conference on AI Found
 - What precedes the name of the conference is optional: "Proceedings of the", the year, the edition and organizers such as ACM or IEEE. So is the acronym at the end. If both names contain them, they must not contradict each other.
 - The year has to be the same, unless the `booktitle` is identical and names an edition or year.
 - Companion volumes and workshops are distinguished from the main proceedings.
-- `booktitle`, `publisher`, `address` and `editor` are omitted if the proceedings provide them; `isbn`, `issn`, `series` and `volume` only if they are the same.
+- `isbn`, `issn` and `series` are always omitted. `booktitle`, `publisher`, `address`, `editor` and `volume` are only omitted if the proceedings provide them.
 - BibTeX does not use the `title` of the proceedings as `booktitle`. Thus, the paper keeps its `booktitle` unless the proceedings have one, too. BibLaTeX does not need it.
 - If there is no match, or more than one, the paper is imported with all its fields.
 
