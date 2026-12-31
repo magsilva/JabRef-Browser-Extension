@@ -33,7 +33,7 @@ const toce = {
 
 /** Evaluates the subset of JabRef's search syntax that the extension uses. */
 function matches(entry, query) {
-  const tokens = query.match(/"(?:\\"|[^"])*"|[()]|==!|==|!=|=|[\w-]+/g);
+  const tokens = query.match(/"(?:\\"|[^"])*"|[()]|==!|=~|==|!=|=|[\w-]+/g);
   let position = 0;
   const next = () => tokens[position++];
 
@@ -49,6 +49,7 @@ function matches(entry, query) {
     const term = next().slice(1, -1).replaceAll('\\"', '"');
     const value = { ...entry, entrytype: entry.type, citationkey: entry.key }[field] ?? "";
     if (term === "") return operator === "!=" ? value !== "" : value === "";
+    if (operator === "=~") return new RegExp(term, "i").test(value);
     if (operator === "==!") return value === term;
     if (operator === "==") return value.toLowerCase() === term.toLowerCase();
     expect(operator).toBe("=");
@@ -160,6 +161,95 @@ describe("findJournalEntry", () => {
   it("rejects a different publisher when matching by name", async () => {
     openInJabRef([{ ...toce, issn: undefined, publisher: "Springer" }]);
     expect(await find({ ...paper, publisher: "ACM" })).toBeNull();
+  });
+
+  it("matches the example without ISSN", async () => {
+    const journal = "Transactions on Computing Education";
+    openInJabRef([{ ...toce, journal, "e-issn": toce.issn, issn: undefined }]);
+    for (const names of [
+      { publicationTitle: "ACM Trans. Comput. Educ.", journalAbbreviation: undefined },
+      { publicationTitle: "ACM Trans. Comput. Educ." },
+      {},
+    ]) {
+      const publisher = "Association for Computing Machinery";
+      expect(await find({ ...paper, ISSN: undefined, publisher, ...names })).toEqual({
+        key: "journal:acm:toce",
+        covered: { issn: false, publisher: true, place: true },
+      });
+    }
+  });
+
+  const similar = [
+    ["ACM Trans. Comput. Educ.", "Transactions on Computing Education", "ACM"],
+    ["ACM Trans Comput Educ", "ACM Transactions on Computing Education", "ACM"],
+    ["ACM Transactions on Computing Education", "Trans. Comput. Educ.", "ACM"],
+    [
+      "Transactions on Computing Education",
+      "ACM Transactions on Computing Education (TOCE)",
+      "ACM",
+    ],
+    ["Association for Computing Machinery Computing Surveys", "ACM Comput. Surv.", "ACM"],
+    ["Commun. ACM", "Communications of the ACM", "ACM"],
+    ["J. ACM", "Journal of the ACM", "ACM"],
+    ["IEEE Trans. Softw. Eng.", "Transactions on Software Engineering", "IEEE"],
+    ["IEEE Trans. Softw. Engng.", "IEEE Transactions on Software Engineering", "IEEE"],
+    ["Comput. Educ.", "Computers & Education", "Elsevier BV"],
+    ["Computers and Education", "Computers & Education", "Elsevier"],
+    ["Rev. Saúde Pública", "Revista de Saúde Pública", "USP"],
+    ["Int. J. Hum.-Comput. Stud.", "International Journal of Human-Computer Studies", "Elsevier"],
+    ["Proc. Natl. Acad. Sci.", "Proceedings of the National Academy of Sciences", "NAS"],
+    ["The Computer Journal", "Computer Journal", "OUP"],
+  ];
+  it.each(similar)("recognises %s as %s", async (name, journal, publisher) => {
+    openInJabRef([{ type: "journal", key: "j", journal, publisher }]);
+    expect((await find({ publicationTitle: name, publisher }))?.key).toBe("j");
+    openInJabRef([{ type: "journal", key: "j", journaltitle: name, publisher }]);
+    expect((await find({ publicationTitle: journal, publisher }))?.key).toBe("j");
+  });
+
+  it.each([
+    ["ACM Trans. Comput. Educ.", "Transactions on Computing Systems"],
+    ["ACM Trans. Comput. Educ.", "Transactions on Computing"],
+    ["ACM Trans. Comput. Educ.", "Journal on Computing Education"],
+    ["ACM Trans. Comput. Educ.", "IEEE Transactions on Computing Education"],
+    ["ACM Trans. Comput. Educ.", "Education"],
+    ["ACM Transactions on Computing Education", "Transactions on Computer Education"],
+    ["ACM Transactions on Database Systems", "Transactions on Data Systems"],
+    ["Computers & Education", "Computers in Education"],
+    ["ACM Transactions on Networking", "IEEE/ACM Transactions on Networking"],
+    ["ACM", "Journal"],
+  ])("distinguishes %s from %s", async (name, journal) => {
+    openInJabRef([{ type: "journal", key: "j", journal, publisher: "ACM" }]);
+    expect(await find({ publicationTitle: name, publisher: "ACM" })).toBeNull();
+    openInJabRef([{ type: "journal", key: "j", journal: name, publisher: "ACM" }]);
+    expect(await find({ publicationTitle: journal, publisher: "ACM" })).toBeNull();
+  });
+
+  it("accepts names stored without accents", async () => {
+    openInJabRef([{ type: "journal", key: "j", journal: "Revista de Saude Publica" }]);
+    for (const publicationTitle of ["Revista de Saúde Pública", "Rev. Saúde Públ."]) {
+      expect((await find({ publicationTitle }))?.key).toBe("j");
+    }
+  });
+
+  it("requires the same publisher for similar names", async () => {
+    const journal = "Transactions on Education";
+    openInJabRef([{ type: "journal", key: "j", journal, publisher: "Macmillan" }]);
+    expect(await find({ publicationTitle: "ACM Trans. Educ.", publisher: "ACM" })).toBeNull();
+    expect(await find({ publicationTitle: "ACM Trans. Educ." })).toBeNull();
+    openInJabRef([{ type: "journal", key: "j", journal, publisher: "ACM Press" }]);
+    expect((await find({ publicationTitle: "ACM Trans. Educ." }))?.key).toBe("j");
+  });
+
+  it("does not choose between journals with the same abbreviation, unless the name is known", async () => {
+    const entry = { type: "journal", publisher: "Elsevier" };
+    openInJabRef([
+      { ...entry, key: "a", journal: "Computers & Education" },
+      { ...entry, key: "b", journal: "Computing Education" },
+    ]);
+    const item = { publicationTitle: "Comput. Educ.", publisher: "Elsevier" };
+    expect(await find(item)).toBeNull();
+    expect((await find({ ...item, publicationTitle: "Computing Education" }))?.key).toBe("b");
   });
 
   it("accepts misc entries, but not publications stored as misc", async () => {

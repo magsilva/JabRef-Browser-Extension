@@ -57,6 +57,8 @@ For example, articles of the _ACM Transactions on Computing Education_ are linke
 
 - The entry has the type `journal`, or `misc` without an `author`, and a `journal` or `journaltitle`.
 - It matches if its `issn` or `e-issn` contains an ISSN of the article. Otherwise, the name of the journal and, if known for the article, the publisher have to match.
+- Names also match if they are abbreviated or lack the publisher in front: `ACM Trans. Comput. Educ.` is the same as `Transactions on Computing Education` published by ACM.
+- If several entries match equally well, the article is not linked.
 - `issn`, `publisher` and `address` are only omitted if the journal entry provides them.
 - If there is no match, or more than one, the article is imported with all its fields.
 

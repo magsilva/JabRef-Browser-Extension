@@ -5,15 +5,12 @@
  * refers to it with `crossref` and omits the fields it inherits from there.
  */
 
+import { ABBREVIATED_NAME, publisherPattern, similarJournalNames } from "./journalNames.js";
+
 const LOOKUP_TIMEOUT_MS = 3000;
 
 // Entry types that may describe a journal, most preferred first
 const JOURNAL_ENTRY_TYPES = ["journal", "misc"];
-
-// Each group lists different spellings of the same publisher
-const PUBLISHER_ALIASES = [
-  ["ACM", "Association for Computing Machinery", "Association for Computing Machinery (ACM)"],
-];
 
 // Reported by JabRef for entries without citation key
 const UNSET_CITATION_KEY = "{NONE}";
@@ -51,25 +48,52 @@ function nameCondition(name) {
   return anyOf([`journal == ${quote(value)}`, `journaltitle == ${quote(value)}`]);
 }
 
+/**
+ * Names that differ in the leading publisher, abbreviations, punctuation or accents.
+ */
+function similarNameCondition(name, publisher, allowAbbreviations) {
+  const names = similarJournalNames(name, publisher);
+  if (!names) return null;
+  return anyOf(
+    ["journal", "journaltitle"].flatMap((field) => {
+      const conditions = [`${field} =~ ${quote(names.same)}`];
+      if (allowAbbreviations) {
+        const abbreviated = `${field} =~ ${quote(names.abbreviated)}`;
+        conditions.push(
+          names.isAbbreviated
+            ? abbreviated
+            : `(${abbreviated} AND ${field} =~ ${quote(ABBREVIATED_NAME)})`,
+        );
+      }
+      return conditions;
+    }),
+  );
+}
+
 function publisherCondition(publisher) {
   const value = normalize(publisher);
   if (!value) return null;
-  const aliases = PUBLISHER_ALIASES.find((group) =>
-    group.some((alias) => alias.toLowerCase() === value.toLowerCase()),
-  );
-  return anyOf((aliases ?? [value]).map((alias) => `publisher == ${quote(alias)}`));
+  const pattern = publisherPattern(value);
+  return pattern ? `publisher =~ ${quote(pattern)}` : `publisher == ${quote(value)}`;
 }
 
 /**
  * Builds the JabRef search expressions that find candidates for the journal of the given item.
  *
- * @returns {{type: string, criterion: "issn" | "name" | "abbreviation", query: string}[]}
+ * @returns {{type: string, criterion: "issn" | "name" | "abbreviation" | "similar", query: string}[]}
  */
 export function buildJournalQueries(item) {
+  const { publicationTitle, journalAbbreviation, publisher } = item;
+  const similar = [
+    similarNameCondition(publicationTitle, publisher, true),
+    // Several journals may have the same abbreviation. Thus, the full name decides if there is one.
+    similarNameCondition(journalAbbreviation, publisher, !normalize(publicationTitle)),
+  ].filter(Boolean);
   const criteria = {
     issn: issnCondition(item),
-    name: nameCondition(item.publicationTitle),
-    abbreviation: nameCondition(item.journalAbbreviation),
+    name: nameCondition(publicationTitle),
+    abbreviation: nameCondition(journalAbbreviation),
+    similar: similar.length ? anyOf(similar) : null,
   };
 
   return JOURNAL_ENTRY_TYPES.flatMap((type) => {
@@ -125,6 +149,13 @@ async function isInCurrentLibrary(key, baseUrl, signal) {
   return response.ok;
 }
 
+/** The publisher of the item, which may only be given as part of the journal's name. */
+function publisherOf(item) {
+  return (
+    normalize(item.publisher) || similarJournalNames(item.publicationTitle)?.publisher || undefined
+  );
+}
+
 /**
  * Checks what the entry with the given citation key provides.
  *
@@ -137,7 +168,7 @@ async function describeEntry(key, item, baseUrl, signal) {
     issn: issnCondition(item),
     publisher: 'publisher != ""',
     place: '(address != "" OR location != "")',
-    samePublisher: publisherCondition(item.publisher),
+    samePublisher: publisherCondition(publisherOf(item)),
   };
   const names = Object.keys(conditions).filter((name) => conditions[name]);
   const hasKey = `citationkey ==! ${quote(key)}`;
@@ -157,7 +188,7 @@ async function describeEntry(key, item, baseUrl, signal) {
  * Finds the entry describing the journal of the given item in the current JabRef library.
  *
  * A matching ISSN is sufficient. Otherwise, the name of the journal and, if the item has one, the
- * publisher have to match. Nothing is returned if the match is ambiguous.
+ * publisher have to match. Identical names are preferred over similar ones. Nothing is returned if the match is ambiguous.
  *
  * @returns {Promise<{key: string, covered: {issn: boolean, publisher: boolean, place: boolean}} | null>}
  */
@@ -200,6 +231,10 @@ export async function findJournalEntry(item, baseUrl, signal) {
     usable.filter(({ criteria }) => criteria.has("issn")),
     usable.filter((entry) => entry.criteria.has("name") && publisherMatches(entry)),
     usable.filter((entry) => entry.criteria.has("abbreviation") && publisherMatches(entry)),
+    usable.filter(
+      ({ criteria, provides }) =>
+        criteria.has("similar") && (!publisherOf(item) || provides.samePublisher === true),
+    ),
   ];
 
   let matches = stages.find((stage) => stage.length) ?? [];
