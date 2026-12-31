@@ -74,10 +74,17 @@ async function onPopupOpened() {
     appendLog("Popup opened, starting translator run", "info");
     const resp = await browser.runtime.sendMessage({ type: "popupOpened" });
     if (resp && resp.ok) appendLog("Background acknowledged request", "info");
-    else appendLog(`Background error: ${resp && resp.error ? resp.error : "unknown"}`, "error");
+    else showError(resp && resp.error ? resp.error : "unknown");
   } catch (e) {
     console.error("Failed to send popupOpened message", e);
+    showError(e.message);
   }
+}
+
+function showError(message) {
+  document.getElementById("status").textContent = "Import failed";
+  document.getElementById("log-box").open = true;
+  appendLog(`Error: ${message}`);
 }
 
 function appendLog(text) {
@@ -105,9 +112,32 @@ function appendLog(text) {
   log.scrollTop = log.scrollHeight;
 }
 
+// Firefox lets users withhold the access that the manifest asks for,
+// and does not grant it automatically in all cases, e.g. after some updates.
+const WEBSITE_ACCESS = { origins: ["<all_urls>"] };
+
+function askForAccess() {
+  const status = document.getElementById("status");
+  const access = document.getElementById("access");
+  status.textContent = "Access needed";
+  access.hidden = false;
+  document.getElementById("grantAccess").addEventListener("click", async () => {
+    // Has to be called directly in the click handler
+    const granted = await browser.permissions.request(WEBSITE_ACCESS);
+    if (!granted) return;
+    access.hidden = true;
+    status.textContent = "Searching for bibliographic data...";
+    onPopupOpened();
+  });
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   console.log("JabRef: Popup opened");
 
-  // Run translators for the active tab
-  onPopupOpened();
+  if (await browser.permissions.contains(WEBSITE_ACCESS)) {
+    // Run translators for the active tab
+    onPopupOpened();
+  } else {
+    askForAccess();
+  }
 });

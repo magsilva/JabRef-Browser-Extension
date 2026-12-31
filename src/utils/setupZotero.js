@@ -15,8 +15,12 @@ import "../../sources/zotero-translate/src/http.js";
 import "./http.js";
 import "./webRequestIntercept.js";
 import dateFormats from "../../sources/zotero-utilities/resource/dateFormats.json";
+// The `csl` part of https://github.com/zotero/zotero-schema/blob/7f04bb5a6c0c8acfb070849cec81775d1ac25947/schema.json
+import cslMappings from "./cslMappings.json";
 
 Zotero.setTypeSchema(ZOTERO_TYPE_SCHEMA);
+// Needed by translators that use ZU.itemFromCSLJSON, e.g. ACM Digital Library
+Zotero.Schema.init(cslMappings);
 if (browser.webRequest) {
   // webRequest is not available some contexts, so check before initializing
   Zotero.WebRequestIntercept.init();

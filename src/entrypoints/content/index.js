@@ -6,42 +6,15 @@ export default defineContentScript({
   matches: [],
 
   async main() {
+    // The background script injects this script again after it was unloaded.
+    // A second listener would import everything twice.
+    if (globalThis.jabRefContentScriptStarted) return;
+    globalThis.jabRefContentScriptStarted = true;
     console.debug("[contentScript] started");
 
     browser.runtime.onMessage.addListener(async (msg, _sender, _sendResponse) => {
       console.debug("[contentScript] received message: %o", msg);
-      Zotero.isInject = true;
-      Zotero.COHTTP = {
-        request: async (method, url, options = {}) => {
-          const response = await browser.runtime.sendMessage({
-            type: "COHTTP.request",
-            method,
-            url,
-            options,
-          });
-          // From upstream: https://github.com/zotero/zotero-connectors/blob/ea060a0aa2fea1267049b5fc880e53aa6c915eeb/src/common/messages.js#L319-L337
-          response.getAllResponseHeaders = () => response.responseHeaders;
-          response.getResponseHeader = function (name) {
-            let match = response.responseHeaders.match(new RegExp(`^${name}: (.*)$`, "mi"));
-            return match ? match[1] : null;
-          };
-          let isArrayBuffer =
-            Array.isArray(response.response) && response.responseType === "arraybuffer";
-          if (isArrayBuffer) {
-            response.response = await unpackArrayBuffer(response.response);
-          } else {
-            response.responseText = response.response;
-          }
-          return response;
-        },
-      };
-      Zotero.Translate.ItemSaver.prototype.saveItems = async function (
-        jsonItems,
-        _attachmentCallback,
-        _itemsDoneCallback,
-      ) {
-        return jsonItems;
-      };
+      setupTranslationContext();
 
       if (!msg) return;
       const { url } = msg;
@@ -74,7 +47,13 @@ export default defineContentScript({
         url,
         translators,
       );
-      const result = await translateEngine.translate(document, translators);
+      let result;
+      try {
+        result = await translateEngine.translate(document, translators);
+      } catch (e) {
+        // Firefox only passes on the message of real errors, but Zotero also throws strings and objects
+        throw new Error(e?.message ?? String(e));
+      }
       console.debug("Content script obtained translation result %o", result);
       await browser.runtime.sendMessage({ type: "offscreenResult", url, items: result.items });
     });

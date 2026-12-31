@@ -1,0 +1,67 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+import { exportItemsWithCrossref } from "../src/utils/journalCrossref.js";
+
+// The real export translators run with a minimal browser environment
+const resolveUrl = (file) => {
+  const relative = file.replace(/^translators\//, "translators/zotero/");
+  const root = relative === "/sandbox.js" ? "public" : ".";
+  return pathToFileURL(path.join(process.cwd(), root, relative)).href;
+};
+
+let exportItems;
+beforeAll(async () => {
+  vi.stubGlobal("browser", { runtime: { getURL: resolveUrl } });
+  vi.spyOn(console, "debug").mockImplementation(() => {});
+  vi.stubGlobal("fetch", async (url) => {
+    if (url.startsWith("file:")) return new Response(await readFile(new URL(url), "utf8"));
+    if (url.endsWith("libraries:query")) return answerQuery();
+    return new Response("");
+  });
+  ({ exportItems } = await import("../src/utils/translateEngine.js"));
+});
+
+let queries = 0;
+// Everything asked for matches a single entry
+const answerQuery = () => {
+  queries++;
+  const result = { matches: [{ libraryId: "library", entryId: "journal:acm:toce" }] };
+  return Response.json({ results: Array(20).fill(result) });
+};
+
+const paper = {
+  itemType: "journalArticle",
+  title: "Accessibility Education for Software Engineers",
+  creators: [{ firstName: "P D", lastName: "Parthasarathy", creatorType: "author" }],
+  date: "2026-02-01",
+  publicationTitle: "ACM Transactions on Computing Education",
+  journalAbbreviation: "ACM Trans. Comput. Educ.",
+  ISSN: "1946-6226",
+  volume: "26",
+  issue: "2",
+  DOI: "10.1145/3785367",
+  attachments: [],
+  tags: [],
+  notes: [],
+};
+
+describe("export with crossref", () => {
+  it.each(["bibtex", "biblatex"])("replaces the journal fields in %s", async (mode) => {
+    const full = await exportItems([paper], mode);
+    expect(full).toMatch(/\tjournal(title)? = \{\{?ACM\}? Transactions on Computing Education\}/);
+    expect(full).toContain("issn = {1946-6226}");
+
+    queries = 0;
+    const linked = await exportItemsWithCrossref([paper], mode, "http://jabref/", exportItems);
+    expect(queries).toBe(2);
+    const inherited = /^\t(journal|journaltitle|shortjournal|issn) = .*\n/gm;
+    expect(linked).toBe(
+      full
+        .replace(inherited, "")
+        .replace(/@article\{.*\n/, (start) => `${start}\tcrossref = {journal:acm:toce},\n`),
+    );
+  });
+});

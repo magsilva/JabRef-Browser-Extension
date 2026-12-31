@@ -6,13 +6,17 @@ browserAction.show = browserAction.show || browserAction.enable;
 export default defineBackground({
   type: "module",
   main() {
+    // Both are lost whenever the browser unloads the idle background script
     var tabInfo = new Map();
+    // Ongoing or completed inspections by tab id
+    var inspections = new Map();
 
     /*
-    Show/hide import button for all tabs (when add-on is loaded).
+    Show/hide import button for the current tab (when add-on is loaded).
+    Other tabs are inspected once the user switches to them.
     */
-    browser.tabs.query({}).then((tabs) => {
-      console.log("JabRef: Inject into open tabs %o", tabs);
+    browser.tabs.query({ active: true, lastFocusedWindow: true }).then((tabs) => {
+      console.log("JabRef: Inject into current tab %o", tabs);
       for (let tab of tabs) {
         installInTab(tab);
       }
@@ -31,11 +35,34 @@ export default defineBackground({
           currentWindow: true,
         })
         .then((tabs) => {
-          if (tabId === tabs[0].id) {
+          if (tabId === tabs[0]?.id) {
             var tab = tabs[0];
             installInTab(tab);
+          } else {
+            // Inspect the new page once the user switches to the tab
+            tabInfo.delete(tabId);
+            inspections.delete(tabId);
           }
         });
+    });
+
+    /*
+    Show/hide import button when the user switches to a tab that was not inspected yet.
+    */
+    browser.tabs.onActivated.addListener(async ({ tabId }) => {
+      if (!inspections.has(tabId)) {
+        installInTab(await browser.tabs.get(tabId));
+      }
+    });
+
+    /*
+    Inspect tabs again when the user grants access to websites.
+    */
+    browser.permissions.onAdded.addListener(async () => {
+      tabInfo.clear();
+      inspections.clear();
+      const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+      if (tab && !inspections.has(tab.id)) installInTab(tab);
     });
 
     /*
@@ -43,6 +70,7 @@ export default defineBackground({
     */
     browser.tabs.onRemoved.addListener((tabId, _removeInfo) => {
       tabInfo.delete(tabId);
+      inspections.delete(tabId);
     });
 
     /*
@@ -67,36 +95,88 @@ export default defineBackground({
     see https://github.com/zotero/zotero-connectors/blob/dac609fb9dea1e98dbcc73387b05f7af5ef7814d/src/browserExt/background.js#L968.
     */
     function installInTab(tab) {
-      if (isDisabledForURL(tab.url)) {
-        return;
-      }
-
       // Reset tab info
       tabInfo.delete(tab.id);
 
-      // We cannot inject content scripts into PDF: https://bugzilla.mozilla.org/show_bug.cgi?id=1454760
-      // Thus, our detection algorithm silently fails in this case
-      // Try to detect these situations by calling a content script; this fails
-      browser.scripting
-        .executeScript({
+      const inspection = isDisabledForURL(tab.url) ? Promise.resolve() : inspectTab(tab);
+      inspections.set(tab.id, inspection);
+      return inspection;
+    }
+
+    /*
+    Returns the information about the given tab, and inspects the tab first if necessary.
+    */
+    async function getTabInfo(tab) {
+      if (!inspections.has(tab.id)) installInTab(tab);
+
+      // The user may navigate in the meantime, which starts a new inspection
+      let inspection;
+      do {
+        inspection = inspections.get(tab.id);
+        await inspection;
+      } while (inspection !== inspections.get(tab.id));
+      return tabInfo.get(tab.id);
+    }
+
+    async function inspectTab(tab) {
+      // The caller registers this inspection right after this call returned
+      await Promise.resolve();
+      const inspection = inspections.get(tab.id);
+      // The user may navigate in the meantime. A late result must not replace that of the new page.
+      const isOutdated = () => inspection !== inspections.get(tab.id);
+
+      try {
+        const [{ result: contentType }] = await browser.scripting.executeScript({
           target: { tabId: tab.id },
           func: getDocumentContentType,
-        })
-        .then((_result) => {
-          lookForTranslators(tab);
-          tabInfo.set(tab.id, { isPDF: false });
-        })
-        .catch((error) => {
-          console.debug(`JabRef: Error calling content script: ${error}`);
-
-          // Assume a PDF is displayed in this tab
-          browserAction.show(tab.id);
-          browserAction.setTitle({
-            tabId: tab.id,
-            title: "Import references into JabRef as PDF",
-          });
-          tabInfo.set(tab.id, { isPDF: true });
         });
+        if (isOutdated()) return;
+        if (contentType === "application/pdf") {
+          onPdf(tab.id);
+          return;
+        }
+        tabInfo.set(tab.id, { isPDF: false });
+        const translatorsInfo = await lookForTranslators(tab);
+        if (!isOutdated()) onTranslators(translatorsInfo, tab.id);
+      } catch (error) {
+        if (isOutdated()) return;
+        console.warn("JabRef: Error inspecting tab", error);
+
+        // We cannot inject content scripts into PDF: https://bugzilla.mozilla.org/show_bug.cgi?id=1454760
+        // But this also fails for other reasons, e.g. if the page is replaced while it is still loading
+        const isPDF = await isPdfUrl(tab.url);
+        if (isOutdated()) return;
+        if (isPDF) {
+          onPdf(tab.id);
+        } else {
+          tabInfo.set(tab.id, { isPDF: false, error });
+          browserAction.show(tab.id);
+        }
+      }
+    }
+
+    async function isPdfUrl(url) {
+      if (/\.pdf$/i.test(new URL(url).pathname)) return true;
+      try {
+        const response = await fetch(url, {
+          method: "HEAD",
+          credentials: "include",
+          signal: AbortSignal.timeout(5000),
+        });
+        return /^application\/pdf\b/i.test(response.headers.get("Content-Type") ?? "");
+      } catch (error) {
+        console.debug("JabRef: Could not determine the content type", error);
+        return false;
+      }
+    }
+
+    function onPdf(tabId) {
+      browserAction.show(tabId);
+      browserAction.setTitle({
+        tabId: tabId,
+        title: "Import references into JabRef as PDF",
+      });
+      tabInfo.set(tabId, { isPDF: true });
     }
 
     /*
@@ -110,8 +190,7 @@ export default defineBackground({
         type: "detectTranslators",
         url: tab.url,
       });
-      const translatorsInfo = response?.translatorsInfo || [];
-      onTranslators(translatorsInfo, tab.id);
+      return response?.translatorsInfo || [];
     }
 
     async function evalInTab(tabsId, code) {
@@ -281,14 +360,14 @@ export default defineBackground({
     async function initTranslateEngine(tab) {
       // The basic issue is that the background script doesn't have access
       // to the DOM.
-      // Depending on the browser, we run the translators thus in:
+      // The content script thus looks for matching translators.
+      // Depending on the browser, we run the translators in:
       // - the offscreen page (Chrome),
       // - the content script (Firefox).
       if (browser.offscreen) {
         await initOffscreenDocument();
-      } else {
-        await initContentScript(tab.id);
       }
+      await initContentScript(tab.id);
     }
 
     async function onPopupOpened(tab, info) {
@@ -312,6 +391,27 @@ export default defineBackground({
     async function getConversionMode() {
       const cfg = await browser.storage.sync.get({ exportMode: "bibtex" });
       return cfg.exportMode || "bibtex";
+    }
+
+    async function runExport(items, mode) {
+      if (!browser.offscreen) return exportItems(items, mode);
+
+      // Service workers cannot load translators, since import() is not available there.
+      // Thus, Chrome also exports in the offscreen document.
+      await initOffscreenDocument();
+      const { bibtex, error } = await browser.runtime.sendMessage({
+        type: "exportItems",
+        items,
+        mode,
+      });
+      if (error) throw new Error(error);
+      return bibtex;
+    }
+
+    async function exportForJabRef(items, mode) {
+      const { linkJournals } = await browser.storage.sync.get({ linkJournals: true });
+      if (!linkJournals) return runExport(items, mode);
+      return exportItemsWithCrossref(items, mode, await getBaseUrl(), runExport);
     }
 
     async function prepareForExport(items) {
@@ -357,12 +457,21 @@ export default defineBackground({
             currentWindow: true,
           });
           var tab = tabs[0];
-          var info = tabInfo.get(tab.id);
+          var info = await getTabInfo(tab);
+          if (info?.error) {
+            // The page may not have been ready back then
+            installInTab(tab);
+            info = await getTabInfo(tab);
+          }
 
-          if (info && info.isPDF) {
+          if (info?.error) {
+            throw new Error(`Cannot read ${tab.url}: ${info.error.message}`);
+          } else if (!info) {
+            return { ok: false, error: `Cannot import from ${tab.url}` };
+          } else if (info.isPDF) {
             console.log("JabRef: Export PDF in tab %o", JSON.parse(JSON.stringify(tab)));
             await savePdf(tab);
-          } else if (!info.translatorsInfo) {
+          } else if (!info.translatorsInfo?.length) {
             console.log(
               "JabRef: No translators, simple saving %o",
               JSON.parse(JSON.stringify(tab)),
@@ -398,7 +507,7 @@ export default defineBackground({
           const conversionMode = await getConversionMode();
           await prepareForExport(items);
           await browser.runtime.sendMessage({ onConvertToBibtex: "convertStarted" });
-          const bib = await exportItems(items, conversionMode);
+          const bib = await exportForJabRef(items, conversionMode);
           console.debug("JabRef: Exported BibTeX: %o", bib);
           await sendBibTexToJabRef(bib);
         } else if (message.eval) {
