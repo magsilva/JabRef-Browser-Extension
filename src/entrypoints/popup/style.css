@@ -74,18 +74,21 @@ h1 {
   white-space: pre-wrap;
 }
 
-#duplicates {
+#duplicates,
+#pdfFailures {
   max-width: 420px;
   margin-bottom: 1em;
 }
 
-#duplicatesList {
+#duplicatesList,
+#pdfFailuresList {
   max-height: 240px;
   margin: 0;
   overflow: auto;
 }
 
-#duplicatesList .match {
+#duplicatesList .match,
+#pdfFailuresList .reason {
   font-weight: normal;
   overflow-wrap: anywhere;
 }
