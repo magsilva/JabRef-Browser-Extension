@@ -12,6 +12,15 @@ const LOOKUP_TIMEOUT_MS = 5000;
 const PUNCTUATION = "[ .,:;&/'’\"“”‘„«»?!()…–—‐‑#+*$%@=<>|~_^{}-]*";
 const BRACKET = ".{0,8}";
 
+// Different names of the same entry type, mostly in BibTeX and BibLaTeX
+const TYPE_ALIASES = [
+  ["inproceedings", "conference"],
+  ["techreport", "report"],
+  ["phdthesis", "thesis"],
+  ["mastersthesis", "thesis"],
+  ["online", "electronic", "www"],
+];
+
 const NAME_SUFFIX = /^(jr|sr|ii|iii|iv)$/;
 
 /** The DOI without resolver, which importers store in the extra field if the type has no DOI. */
@@ -78,35 +87,48 @@ function titleCondition(item) {
   return `title =~ ${quote(pattern)} AND ${authors}`;
 }
 
+function typeCondition(type) {
+  const aliases = TYPE_ALIASES.filter((names) => names.includes(type)).flat();
+  return anyOf([...new Set([type, ...aliases])].map((name) => `entrytype == ${quote(name)}`));
+}
+
 /**
- * Builds the JabRef search expressions that find the item, most reliable first.
+ * Builds the JabRef search expressions that find entries of the given type for the item, most
+ * reliable first.
  *
  * @returns {{criterion: "doi" | "title", query: string}[]}
  */
-export function buildDuplicateQueries(item) {
+export function buildDuplicateQueries(item, type) {
   return [
     { criterion: "doi", query: doiCondition(item) },
     { criterion: "title", query: titleCondition(item) },
-  ].filter(({ query }) => query);
+  ]
+    .filter(({ query }) => query)
+    .map(({ criterion, query }) => ({ criterion, query: `${typeCondition(type)} AND ${query}` }));
 }
 
 /**
  * Finds the items that are already in the current JabRef library, either by DOI or, if there is no
- * entry with that DOI, by title and authors.
+ * entry with that DOI, by title and authors. Only entries of the same type count, so that e.g. an
+ * article and its preprint can coexist.
  *
  * Problems during the lookup never prevent the import; the items then count as new.
  *
+ * @param {(items: object[]) => Promise<string>} exportItems used to determine the types of the entries
  * @returns {Promise<Map<object, {key: string | undefined, criterion: "doi" | "title"}>>}
  *  the existing entry for each of the duplicates
  */
-export async function findDuplicates(items, baseUrl) {
+export async function findDuplicates(items, baseUrl, exportItems) {
   const duplicates = new Map();
-  const searches = items.flatMap((item) =>
-    buildDuplicateQueries(item).map((search) => ({ item, ...search })),
-  );
-  if (!searches.length) return duplicates;
-
   try {
+    const searches = [];
+    for (const item of items) {
+      const type = (await exportItems([item])).match(/@(\w+)\{/)?.[1].toLowerCase();
+      if (!type) continue;
+      searches.push(...buildDuplicateQueries(item, type).map((search) => ({ item, ...search })));
+    }
+    if (!searches.length) return duplicates;
+
     const found = await findInCurrentLibrary(
       searches.map(({ query }) => query),
       baseUrl,

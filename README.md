@@ -46,6 +46,7 @@ For this, activate "Remote operation" under the Network tab in the JabRef Prefer
 If your current JabRef library already contains a paper, the extension tells you so and does not send it again.
 
 - The paper is searched by its DOI. If it has none, or no entry has this DOI, an entry with the same title and authors counts as the same paper, even if that entry has a different DOI or year.
+- Only entries of the same type are compared. For example, an `article` is imported even if your library contains the same paper as `misc`. The BibTeX and BibLaTeX names of a type, e.g. `techreport` and `report`, count as the same.
 - Case, punctuation and braces of titles are ignored. Authors are compared by their last names; the entry may end the list with `and others`.
 - If you import several references at once, only the new ones are sent.
 - If JabRef cannot be asked, everything is imported.

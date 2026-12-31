@@ -426,11 +426,13 @@ export default defineBackground({
     Returns the items that the current JabRef library does not contain yet, and the others along
     with the existing entry.
     */
-    async function separateDuplicates(items) {
+    async function separateDuplicates(items, mode) {
       const { skipDuplicates } = await browser.storage.sync.get({ skipDuplicates: true });
       if (!skipDuplicates) return { newItems: items, duplicates: [] };
 
-      const existing = await findDuplicates(items, await getBaseUrl());
+      const existing = await findDuplicates(items, await getBaseUrl(), (exported) =>
+        runExport(exported, mode),
+      );
       return {
         newItems: items.filter((item) => !existing.has(item)),
         duplicates: Array.from(existing, ([{ title }, entry]) => ({ title, ...entry })),
@@ -509,7 +511,7 @@ export default defineBackground({
           }
           const { url, items } = message;
           const conversionMode = await getConversionMode();
-          const { newItems, duplicates } = await separateDuplicates(items);
+          const { newItems, duplicates } = await separateDuplicates(items, conversionMode);
           if (newItems.length || !duplicates.length) {
             await prepareForExport(newItems);
             await browser.runtime.sendMessage({ onConvertToBibtex: "convertStarted" });

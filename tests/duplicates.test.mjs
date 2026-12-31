@@ -19,9 +19,10 @@ const entry = {
 };
 const unrelated = { type: "article", key: "other", title: "Other", author: "Doe, Jane" };
 
-const find = async (fields = {}) => {
+const exportAs = (type) => async () => `\n@${type}{key,\n}\n`;
+const find = async (fields = {}, type = "article") => {
   const item = { ...paper, ...fields };
-  return (await findDuplicates([item], BASE_URL)).get(item);
+  return (await findDuplicates([item], BASE_URL, exportAs(type))).get(item);
 };
 
 beforeEach(() => {
@@ -111,6 +112,34 @@ describe("by title and authors", () => {
   });
 });
 
+describe("entry type", () => {
+  it("has to be the same", async () => {
+    openInJabRef([{ ...entry, type: "misc" }]);
+    expect(await find()).toBeUndefined();
+    expect(await find({ DOI: undefined })).toBeUndefined();
+    expect(await find({}, "misc")).toMatchObject({ criterion: "doi" });
+  });
+
+  it("finds the entry of the same type among others", async () => {
+    openInJabRef([
+      { ...entry, type: "misc", key: "preprint" },
+      { ...entry, doi: undefined },
+    ]);
+    expect(await find()).toEqual({ key: entry.key, criterion: "title" });
+  });
+
+  it.each([
+    ["inproceedings", "conference", true],
+    ["report", "techreport", true],
+    ["thesis", "mastersthesis", true],
+    ["phdthesis", "thesis", true],
+    ["phdthesis", "mastersthesis", false],
+  ])("%s and %s are the same: %s", async (type, existing, isSame) => {
+    openInJabRef([{ ...entry, type: existing }]);
+    expect((await find({}, type)) !== undefined).toBe(isSame);
+  });
+});
+
 describe("current library", () => {
   it("ignores other libraries", async () => {
     openInJabRef([unrelated], [entry]);
@@ -142,7 +171,7 @@ describe("current library", () => {
 it("returns only the duplicates of several items", async () => {
   openInJabRef([entry]);
   const other = { ...paper, title: "New", DOI: "10.1145/1" };
-  const found = await findDuplicates([other, paper], BASE_URL);
+  const found = await findDuplicates([other, paper], BASE_URL, exportAs("article"));
   expect([...found.keys()]).toEqual([paper]);
 });
 
