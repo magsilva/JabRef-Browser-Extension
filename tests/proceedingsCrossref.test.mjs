@@ -186,6 +186,44 @@ describe("findProceedingsEntry", () => {
     expect(withoutProceedingsFields(item, covered).volume).toBe(expected);
   });
 
+  it("compares the English booktitle", async () => {
+    const english = "36th Brazilian Symposium on Computers in Education";
+    const sbie = {
+      type: "proceedings",
+      key: "sbie:2025",
+      title: "Anais do SBIE",
+      booktitle: "Simpósio Brasileiro de Informática na Educação",
+      "booktitle-en": english,
+      year: "2025",
+    };
+    openInJabRef([sbie]);
+    for (const [proceedingsTitle, date] of [
+      [english, "2026"],
+      [`Proceedings of the ${english} (SBIE 2025)`, "2025"],
+      ["Brazilian Symposium on Computers in Education V. 2", "2025"],
+    ]) {
+      const entry = await find({ ...paper, proceedingsTitle, date });
+      expect(entry?.key).toBe("sbie:2025");
+      expect(entry.covered.booktitle).toBe(true);
+    }
+    for (const [proceedingsTitle, date] of [
+      [`Proceedings of the ${english}`, "2024"],
+      ["Proceedings of the 35th Brazilian Symposium on Computers in Education", "2025"],
+      [`Companion Proceedings of the ${english}`, "2025"],
+    ]) {
+      expect(await findKey({ proceedingsTitle, date })).toBeUndefined();
+    }
+
+    openInJabRef([sbie, { ...sbie, key: "second", "booktitle-en": `${english} V. 2` }]);
+    expect(await findKey({ proceedingsTitle: `Proceedings of the ${english} V. 2` })).toBe(
+      "second",
+    );
+
+    // BibTeX papers keep their booktitle if they would not inherit one
+    openInJabRef([{ ...sbie, booktitle: undefined }]);
+    expect((await find({ ...paper, proceedingsTitle: english })).covered.booktitle).toBe(false);
+  });
+
   it("only considers proceedings, and does not choose between equally good matches", async () => {
     openInJabRef([{ ...forge, type: "book" }]);
     expect(await find()).toBeNull();

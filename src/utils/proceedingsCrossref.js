@@ -13,6 +13,9 @@ import {
 
 const ENTRY_TYPE = "proceedings";
 
+// Fields that are compared to the booktitle of the paper. "booktitle-en" is the English one.
+const BOOKTITLE_FIELDS = ["booktitle", "booktitle-en"];
+
 function booktitleOf(item) {
   return normalize(item.proceedingsTitle) || normalize(item.publicationTitle);
 }
@@ -35,8 +38,7 @@ function namedVolumeCondition(item) {
   const pattern = quote(namedVolumePattern(volume));
   return anyOf([
     ...volumeSpellings(volume).map((spelling) => `volume == ${quote(spelling)}`),
-    `booktitle =~ ${pattern}`,
-    `title =~ ${pattern}`,
+    ...[...BOOKTITLE_FIELDS, "title"].map((field) => `${field} =~ ${pattern}`),
   ]);
 }
 
@@ -69,7 +71,7 @@ export function buildProceedingsQueries(item) {
 
   const year = yearOf(item);
   const similar = similarProceedingsNames(booktitle, year);
-  const sameBooktitle = `booktitle == ${quote(booktitle)}`;
+  const sameBooktitle = anyOf(BOOKTITLE_FIELDS.map((field) => `${field} == ${quote(booktitle)}`));
   const criteria = {
     // Without a year or edition, conferences use the same booktitle each year
     booktitle:
@@ -79,7 +81,11 @@ export function buildProceedingsQueries(item) {
   };
   if (year) {
     if (similar) {
-      criteria.similarBooktitle = `${similarCondition("booktitle", similar)} AND ${sameYearCondition("booktitle", year)}`;
+      criteria.similarBooktitle = anyOf(
+        BOOKTITLE_FIELDS.map(
+          (field) => `(${similarCondition(field, similar)} AND ${sameYearCondition(field, year)})`,
+        ),
+      );
     }
     criteria.title = `title == ${quote(booktitle)} AND ${sameYearCondition("title", year)}`;
     if (similar) {
@@ -96,8 +102,9 @@ export function buildProceedingsQueries(item) {
 /**
  * Finds the entry of the proceedings containing the given paper in the current JabRef library.
  *
- * The booktitle of the paper is compared to the booktitle of the proceedings and, if there is no such
- * entry, to their title and year. Entries naming the volume of the paper are preferred. Nothing is returned if the match is ambiguous.
+ * The booktitle of the paper is compared to the booktitle of the proceedings, which may also be given
+ * in English as "booktitle-en", and, if there is no such entry, to their title and year. Entries naming
+ * the volume of the paper are preferred. Nothing is returned if the match is ambiguous.
  *
  * @param {string} mode the format of the export, "bibtex" or "biblatex"
  * @returns {Promise<{key: string, covered: Record<string, boolean>} | null>}
