@@ -6,7 +6,7 @@ Browser extension for users of the bibliographic reference manager [JabRef](http
 It automatically identifies and extracts bibliographic information on websites and sends them to JabRef with one click.
 
 When you find an interesting article through Google Scholar, the arXiv or journal websites, this browser extension allows you to add those references to JabRef.
-Even links to accompanying PDFs are sent to JabRef, where those documents can easily be downloaded, renamed and placed in the correct folder.
+The accompanying PDF is downloaded, too, and you choose where to save it.
 [A wide range of publisher sites, library catalogs and databases are supported](https://www.zotero.org/support/translators).
 
 _Please post any issues or suggestions [here on GitHub](https://github.com/JabRef/JabRef-Browser-Extension/issues)._
@@ -136,8 +136,15 @@ Publications without keywords on their page have no `keywords` field.
 
 ### PDF files
 
-By default, the links to PDFs and other attached files are exported in the `file` field, so that JabRef can download them.
-If you turn off "Save PDF files" in the options of the extension, they are not saved and entries have no `file` field.
+After JabRef has received an entry, the extension downloads the PDF of the publication and asks you where to save it.
+The entry does not refer to the PDF, i.e. it has no `file` field.
+
+- The suggested file name consists of the citation key and the title, without characters that are not allowed in file names.
+- If you cancel, the entry stays in JabRef and no PDF is saved. If you import several references at once, you are asked for each PDF until you cancel.
+- If the PDF cannot be downloaded, e.g. because you have no access to it, the popup tells you why and links to it.
+- No PDF is saved if JabRef did not receive the entry or already contained it.
+
+You can turn this off with "Save PDF files" in the options of the extension.
 Snapshots of web pages have their own option, which is off by default. If you turn it on, they are still exported in `file`.
 
 ## About this Add-On

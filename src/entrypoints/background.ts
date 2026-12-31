@@ -244,12 +244,15 @@ export default defineBackground({
       }
     }
 
+    /*
+    Returns whether JabRef accepted the entry.
+    */
     async function sendBibEntryNative(bibtex) {
       const response = await browser.runtime.sendNativeMessage("org.jabref.jabref", {
         text: bibtex,
       });
       if (response?.message === "ok") {
-        return;
+        return true;
       }
 
       if (response?.message === "error") {
@@ -263,22 +266,114 @@ export default defineBackground({
         `JabRef: Error connecting to JabRef: '${response.message}' with details '${response.output}' at '${response.stacktrace}'`,
       );
       openErrorPage(response.message, response.output, response.stacktrace);
+      return false;
     }
 
+    /*
+    Returns whether JabRef accepted the entry.
+    */
     async function sendBibTexToJabRef(bibtex) {
       await browser.runtime.sendMessage({ onSendToJabRef: "sendToJabRefStarted" });
       console.log("JabRef: Send BibTeX to JabRef: %o", bibtex);
 
       try {
         await sendBibEntryHttp(bibtex);
-        await browser.runtime.sendMessage({ popupClose: "close" });
-        return;
+        return true;
       } catch (httpError) {
         console.warn("JabRef: HTTP send failed, falling back to native messaging", httpError);
       }
 
-      await sendBibEntryNative(bibtex);
-      await browser.runtime.sendMessage({ popupClose: "close" });
+      return sendBibEntryNative(bibtex);
+    }
+
+    /*
+    Sends a message to the popup, unless the user closed it in the meantime.
+    */
+    async function notifyPopup(message) {
+      try {
+        await browser.runtime.sendMessage(message);
+      } catch (error) {
+        console.debug("JabRef: The popup is not open", error);
+      }
+    }
+
+    /*
+    Downloads the PDF and returns a local address for it.
+    */
+    async function downloadPdf(url, tabId) {
+      if (browser.offscreen) {
+        // Service workers cannot create such addresses
+        await initOffscreenDocument();
+        const { blobUrl, error } = await browser.runtime.sendMessage({ type: "fetchPdf", url });
+        if (error) throw new Error(error);
+        return blobUrl;
+      }
+
+      if (tabId !== undefined) {
+        try {
+          // Publishers such as ACM reject requests that do not come from their own page
+          const data = await browser.tabs.sendMessage(tabId, { type: "fetchPdf", url });
+          if (data) return createPdfBlobUrl(data);
+        } catch (error) {
+          console.debug(`JabRef: The page cannot download ${url}`, error);
+        }
+      }
+      return fetchPdfAsBlobUrl(url);
+    }
+
+    async function releasePdf(blobUrl) {
+      if (browser.offscreen) {
+        await browser.runtime.sendMessage({ type: "releasePdf", blobUrl });
+      } else {
+        URL.revokeObjectURL(blobUrl);
+      }
+    }
+
+    /*
+    Saves the first of the PDFs that is available. Returns false if the user cancels.
+    */
+    async function savePdfFile(urls, filename, tabId) {
+      let blobUrl, firstError;
+      for (const url of urls) {
+        try {
+          blobUrl = await downloadPdf(url, tabId);
+          break;
+        } catch (error) {
+          console.warn(`JabRef: Could not download ${url}`, error);
+          firstError ??= error;
+        }
+      }
+      if (!blobUrl) throw firstError;
+
+      try {
+        await notifyPopup({ onSavePdf: "choosing" });
+        return await saveWithDialog(blobUrl, filename);
+      } finally {
+        await releasePdf(blobUrl);
+      }
+    }
+
+    /*
+    Asks the user where to save the PDF of each imported publication, one after the other.
+    Once the user cancels, the remaining ones are skipped. Returns whether nothing failed.
+    */
+    async function savePdfFiles(files, tabId) {
+      const { savePdfs } = await browser.storage.sync.get({ savePdfs: true });
+      if (!savePdfs) return true;
+
+      const failures = [];
+      for (const { title, urls, filename } of files) {
+        if (!urls.length) continue;
+        try {
+          await notifyPopup({ onSavePdf: "downloading" });
+          if (!(await savePdfFile(urls, filename, tabId))) break;
+        } catch (error) {
+          console.warn("JabRef: Could not save the PDF", error);
+          failures.push({ title, url: urls[0], error: error.message });
+        }
+      }
+      if (failures.length) await notifyPopup({ pdfsNotSaved: failures });
+      return !failures.length;
     }
 
     async function saveAsWebpage(tab) {
@@ -293,24 +388,24 @@ export default defineBackground({
 		urlDate={${date}},\
 		}`;
       await sendBibTexToJabRef(bibtexString);
+      await notifyPopup({ popupClose: "close" });
     }
 
     async function savePdf(tab) {
       var title = tab.title.replace(".pdf", "");
       var url = tab.url;
-      var urlEscaped = tab.url.replace(":", "\\:");
       var date = getAccessDate();
-      const { savePdfs } = await browser.storage.sync.get({ savePdfs: true });
-      const fileField = savePdfs ? `file={:${urlEscaped}:PDF},` : "";
 
       // Construct a manual Bibtex Entry for the PDF
       var bibtexString = `@misc{,\
 		title={${title}},\
-		${fileField}\
 		url = {${url}},\
 		urlDate={${date}},\
 		}`;
-      await sendBibTexToJabRef(bibtexString);
+      const sent = await sendBibTexToJabRef(bibtexString);
+      const saved =
+        !sent || (await savePdfFiles([{ title, urls: [url], filename: pdfFileName({ title }) }]));
+      if (saved) await notifyPopup({ popupClose: "close" });
     }
 
     /*
@@ -344,8 +439,8 @@ export default defineBackground({
       try {
         await browser.offscreen.createDocument({
           url: browser.runtime.getURL("offscreen.html"),
-          reasons: ["DOM_PARSER"],
-          justification: "Scraping the document for bibliographic data",
+          reasons: ["DOM_PARSER", "BLOBS"],
+          justification: "Scraping the document for bibliographic data and saving its PDF",
         });
         return true;
       } catch (e) {
@@ -440,7 +535,7 @@ export default defineBackground({
     }
 
     async function prepareForExport(items) {
-      const options = await browser.storage.sync.get({ savePdfs: true, takeSnapshots: false });
+      const options = await browser.storage.sync.get({ takeSnapshots: false });
 
       for (const item of items) {
         selectAttachments(item, options);
@@ -512,20 +607,29 @@ export default defineBackground({
           const { url, items } = message;
           const conversionMode = await getConversionMode();
           const { newItems, duplicates } = await separateDuplicates(items, conversionMode);
+          let sent = false;
           if (newItems.length || !duplicates.length) {
             await prepareForExport(newItems);
             await browser.runtime.sendMessage({ onConvertToBibtex: "convertStarted" });
             const bib = await exportForJabRef(newItems, conversionMode);
             console.debug("JabRef: Exported BibTeX: %o", bib);
-            await sendBibTexToJabRef(bib);
+            sent = await sendBibTexToJabRef(bib);
           }
           if (duplicates.length) {
             console.log("JabRef: Not sent, as already in the library: %o", duplicates);
-            await browser.runtime.sendMessage({
+            await notifyPopup({
               duplicatesFound: duplicates,
               othersSent: newItems.length > 0,
             });
           }
+          const files = newItems.map((item) => ({
+            title: item.title,
+            urls: pdfUrlsOf(item, url),
+            filename: pdfFileName(item),
+          }));
+          const saved = !sent || (await savePdfFiles(files, sender.tab?.id));
+          // Otherwise, the popup stays open until the user has read the message
+          if (saved && !duplicates.length) await notifyPopup({ popupClose: "close" });
         } else if (message.eval) {
           console.debug(
             "JabRef: eval in background.js: %o",

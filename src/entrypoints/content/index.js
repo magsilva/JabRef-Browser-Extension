@@ -19,6 +19,11 @@ export default defineContentScript({
       if (!msg) return;
       const { url } = msg;
 
+      if (msg.type === "fetchPdf") {
+        // Leave PDFs on other sites to the background script
+        return canRequestFromPage(url) ? fetchPdf(url) : undefined;
+      }
+
       const translateEngine = await createTranslateEngine(url);
 
       if (msg.type === "detectTranslators") {

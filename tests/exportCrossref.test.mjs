@@ -239,13 +239,11 @@ describe.each(["bibtex", "biblatex"])("file in %s", (mode) => {
   ];
 
   it.each([
-    [true, false, ["PDF", "Data", "Link"]],
-    [true, true, ["PDF", "Data", "Link", "Snapshot"]],
-    [false, true, ["Snapshot"]],
-    [false, false, []],
-  ])("with PDFs %s and snapshots %s has %j", async (savePdfs, takeSnapshots, expected) => {
+    [true, ["Snapshot"]],
+    [false, []],
+  ])("with snapshots %s has %j", async (takeSnapshots, expected) => {
     const item = { ...paper, attachments: structuredClone(attachments) };
-    selectAttachments(item, { savePdfs, takeSnapshots });
+    selectAttachments(item, { takeSnapshots });
     const bibtex = await exportItems([item], mode);
 
     const file = bibtex.match(/^\tfile = \{(.*)\},$/m)?.[1];
