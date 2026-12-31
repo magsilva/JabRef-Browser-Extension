@@ -13,6 +13,10 @@ globalThis.Zotero = {
           return false;
         case "reportTranslationFailure":
           return true;
+        case "translators.BibTeX.export.dontProtectInitialCase":
+          // Only put braces around words with an upper case letter after the first character, e.g. acronyms.
+          // Names are handled in properNames.js.
+          return true;
         default:
           throw new Error(`Unknown preference ${key}`);
       }

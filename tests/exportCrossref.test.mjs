@@ -67,6 +67,40 @@ describe("export with crossref", () => {
   });
 });
 
+describe("braces in titles", () => {
+  const titles = [
+    // Capitalized words
+    [
+      "Accessibility Education for Software Engineers: Evaluating the Impact of Game-Based Learning",
+      "Accessibility Education for Software Engineers: Evaluating the Impact of Game-Based Learning",
+    ],
+    [
+      "Teaching HTML and UML-Based APIs in LaTeX",
+      "Teaching {HTML} and {UML}-Based {APIs} in {LaTeX}",
+    ],
+    [
+      "Java and Python-Based Courses: Python's Role in Latin America",
+      "{Java} and {Python}-Based Courses: {Python}'s Role in {Latin America}",
+    ],
+    ["From C++ and C# to R: A Study", "From {C++} and {C\\#} to {R}: A Study"],
+    ["Managing R&D & Javanese Culture", "Managing R\\&D \\& Javanese Culture"],
+    ["The <i>Java</i> Way in JavaScript", "The \\textit{Java} Way in {JavaScript}"],
+    // Only names are capitalized
+    [
+      "A study of novice programmers using Greenfoot: The case of students in Maringá",
+      "A study of novice programmers using {Greenfoot}: The case of students in {Maringá}",
+    ],
+  ];
+
+  describe.each(["bibtex", "biblatex"])("in %s", (mode) => {
+    it.each(titles)("only protect acronyms and names: %s", async (title, expected) => {
+      const bibtex = await exportItems([{ ...paper, title, shortTitle: title }], mode);
+      expect(bibtex).toContain(`\ttitle = {${expected}},\n`);
+      expect(bibtex).toContain(`\tshorttitle = {${expected}},\n`);
+    });
+  });
+});
+
 describe("access date", () => {
   afterEach(() => {
     vi.useRealTimers();

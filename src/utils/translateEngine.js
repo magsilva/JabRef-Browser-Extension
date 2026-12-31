@@ -1,3 +1,4 @@
+import { protectNamesInTitles } from "./properNames.js";
 import { TranslateWeb } from "./translateWeb.js";
 import "./setupZotero.js";
 import "../../sources/zotero-translate/src/translator.js";
@@ -56,7 +57,7 @@ export async function exportItems(items, mode = "bibtex") {
   translate.setItems(items);
   translate.setTranslator(translatorId);
   await translate.translate();
-  return translate.string;
+  return protectNamesInTitles(translate.string);
 }
 
 /**
