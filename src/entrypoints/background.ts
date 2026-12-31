@@ -56,6 +56,16 @@ export default defineBackground({
     });
 
     /*
+    Inspect tabs again when the user grants access to websites.
+    */
+    browser.permissions.onAdded.addListener(async () => {
+      tabInfo.clear();
+      inspections.clear();
+      const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+      if (tab && !inspections.has(tab.id)) installInTab(tab);
+    });
+
+    /*
     Remove translator information when tab is closed.
     */
     browser.tabs.onRemoved.addListener((tabId, _removeInfo) => {
