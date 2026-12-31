@@ -1,13 +1,26 @@
+import { canRequestFromPage, requestFromPage } from "./pageRequest.js";
+
 /**
  * Prepares Zotero for running web translators in a content script or the offscreen document.
  *
- * HTTP requests are sent by the background script, which has the necessary permissions.
+ * Requests to the site of the open page are sent by the page itself, since publishers reject them
+ * otherwise. All others are sent by the background script, which has the necessary permissions.
  * The translated items are returned to the caller instead of being saved.
  */
 export function setupTranslationContext() {
   Zotero.isInject = true;
   Zotero.COHTTP = {
     request: async (method, url, options = {}) => {
+      if (canRequestFromPage(url, options)) {
+        try {
+          return await requestFromPage(method, url, options);
+        } catch (e) {
+          // No response, e.g., because of the page's security policy or a redirect to another site
+          if (!(e instanceof TypeError)) throw e;
+          console.debug(`JabRef: The page cannot request ${url}, using the background script`, e);
+        }
+      }
+
       const response = await browser.runtime.sendMessage({
         type: "COHTTP.request",
         method,

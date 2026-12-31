@@ -54,6 +54,9 @@ Zotero.HTTP = new (function () {
   };
   this.StatusError.prototype = Object.create(Error.prototype);
 
+  // Name used by the translation framework
+  this.UnexpectedStatusException = this.StatusError;
+
   this.TimeoutError = function (url, ms) {
     this.message = `HTTP request to ${url} has timed out after ${ms}ms`;
   };
@@ -308,18 +311,24 @@ Zotero.HTTP = new (function () {
         coOptions.headers["Cookie"] = document.cookie;
       }
       return Zotero.COHTTP.request(method, url, coOptions).then(function (xmlhttp) {
-        if (!isDocRequest || Zotero.isManifestV3) {
+        if (!isDocRequest) {
           xmlhttp.responseType = options.responseType;
           return xmlhttp;
         }
 
         Zotero.debug("Parsing cross-origin response for " + url);
         let parser = new DOMParser();
-        let contentType = xmlhttp.getResponseHeader("Content-Type");
+        let contentType = xmlhttp.getResponseHeader("Content-Type") || "text/html";
         let doc = parser.parseFromString(
           xmlhttp.responseText,
           Zotero.HTTP.determineDOMParserContentType(contentType),
         );
+        // Relative links would otherwise be resolved against the current page
+        if (doc.head && !doc.querySelector("base[href]")) {
+          let base = doc.createElement("base");
+          base.href = xmlhttp.responseURL || url;
+          doc.head.prepend(base);
+        }
 
         return new Proxy(xmlhttp, {
           get: function (target, name) {
@@ -519,6 +528,27 @@ Zotero.HTTP = new (function () {
       throw e;
     });
     return true;
+  };
+
+  /**
+   * Load one or more documents, one after the other
+   *
+   * @param {String|String[]} urls - URL(s) of documents to load
+   * @param {Function} processor - Callback to be executed for each document loaded
+   * @param {Object} options - Options for {@link Zotero.HTTP.request}, e.g., headers
+   * @return {Promise<Array>} - A promise for an array of results from the processor runs
+   */
+  this.processDocuments = async function (urls, processor, options = {}) {
+    let results = [];
+    for (let url of typeof urls == "string" ? [urls] : urls) {
+      let xmlhttp = await Zotero.HTTP.request("GET", url, {
+        headers: options.headers,
+        responseType: "document",
+      });
+      let doc = Zotero.HTTP.wrapDocument(xmlhttp.response, xmlhttp.responseURL || url);
+      results.push(await processor(doc, url));
+    }
+    return results;
   };
 
   /**

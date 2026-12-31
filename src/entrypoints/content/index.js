@@ -47,7 +47,13 @@ export default defineContentScript({
         url,
         translators,
       );
-      const result = await translateEngine.translate(document, translators);
+      let result;
+      try {
+        result = await translateEngine.translate(document, translators);
+      } catch (e) {
+        // Firefox only passes on the message of real errors, but Zotero also throws strings and objects
+        throw new Error(e?.message ?? String(e));
+      }
       console.debug("Content script obtained translation result %o", result);
       await browser.runtime.sendMessage({ type: "offscreenResult", url, items: result.items });
     });
