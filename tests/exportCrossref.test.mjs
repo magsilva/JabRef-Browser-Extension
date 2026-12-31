@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { getAccessDate } from "../src/utils/accessDate.js";
 import { exportItemsWithCrossref } from "../src/utils/journalCrossref.js";
 
 // The real export translators run with a minimal browser environment
@@ -63,5 +64,20 @@ describe("export with crossref", () => {
         .replace(inherited, "")
         .replace(/@article\{.*\n/, (start) => `${start}\tcrossref = {journal:acm:toce},\n`),
     );
+  });
+});
+
+describe("access date", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each(["bibtex", "biblatex"])("is exported as the local date in %s", async (mode) => {
+    vi.stubEnv("TZ", "America/Sao_Paulo");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T01:23:04.004Z") });
+
+    const item = { ...paper, url: "https://example.org/", accessDate: getAccessDate() };
+    expect(await exportItems([item], mode)).toContain("\turldate = {2026-12-30},\n");
   });
 });
