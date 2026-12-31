@@ -16,6 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "translators" / "zotero"
+# Our own translators, which are already ES modules
+JABREF_TRANSLATORS = ROOT / "translators" / "jabref"
 ZOTERO_REPO = "https://github.com/zotero/translators"
 ZOTERO_SUBMODULES = {
     "translators/zotero": "fixes",
@@ -377,11 +379,12 @@ def patch_all():
 
 
 def generate_manifest():
-    """Scan translators in TARGET and generate translators/manifest.json
+    """Scan translators in TARGET and JABREF_TRANSLATORS and generate translators/manifest.json
     by extracting the leading commented JSON header from each .js file.
     """
     out = []
-    for f in sorted(TARGET.rglob("*.js")):
+    files = [*TARGET.rglob("*.js"), *JABREF_TRANSLATORS.glob("*.js")]
+    for f in sorted(files, key=lambda file: file.name.lower()):
         if should_ignore(f):
             continue
         try:
