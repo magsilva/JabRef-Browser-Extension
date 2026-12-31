@@ -108,13 +108,9 @@ async function restoreOptions() {
   } else {
     document.getElementById("snapshotsOff").checked = true;
   }
-  if (!options.retrieveCitationCounts) {
-    document.getElementById("retrieveCitationCountsOff").checked = true;
-  } else if (options.citationCountSource === "openalex") {
-    document.getElementById("citationCountsOpenAlex").checked = true;
-  } else {
-    document.getElementById("citationCountsCrossref").checked = true;
-  }
+  document.getElementById("citationCounts").value = options.retrieveCitationCounts
+    ? options.citationCountSource
+    : "off";
   if (options.linkJournals) {
     document.getElementById("linkJournalsOn").checked = true;
   } else {
@@ -140,10 +136,7 @@ function saveOptions() {
   }
   var savePdfs = document.getElementById("savePdfsOn").checked;
   var takeSnapshots = document.getElementById("snapshotsOn").checked;
-  var retrieveCitationCounts = !document.getElementById("retrieveCitationCountsOff").checked;
-  var citationCountSource = document.getElementById("citationCountsOpenAlex").checked
-    ? "openalex"
-    : "crossref";
+  var citationCounts = document.getElementById("citationCounts").value;
   var linkJournals = document.getElementById("linkJournalsOn").checked;
   var skipDuplicates = document.getElementById("skipDuplicatesOn").checked;
   var port = document.getElementById("portInput").value;
@@ -151,8 +144,9 @@ function saveOptions() {
     exportMode: exportMode,
     savePdfs: savePdfs,
     takeSnapshots: takeSnapshots,
-    retrieveCitationCounts: retrieveCitationCounts,
-    citationCountSource: citationCountSource,
+    retrieveCitationCounts: citationCounts !== "off",
+    // Keep the source while the retrieval is turned off
+    ...(citationCounts !== "off" && { citationCountSource: citationCounts }),
     linkJournals: linkJournals,
     skipDuplicates: skipDuplicates,
     httpPort: port,
@@ -193,11 +187,7 @@ async function init() {
   document.getElementById("snapshotsOn").addEventListener("change", () => saveOptions());
   document.getElementById("snapshotsOff").addEventListener("change", () => saveOptions());
 
-  document.getElementById("citationCountsCrossref").addEventListener("change", () => saveOptions());
-  document.getElementById("citationCountsOpenAlex").addEventListener("change", () => saveOptions());
-  document
-    .getElementById("retrieveCitationCountsOff")
-    .addEventListener("change", () => saveOptions());
+  document.getElementById("citationCounts").addEventListener("change", () => saveOptions());
 
   document.getElementById("linkJournalsOn").addEventListener("change", () => saveOptions());
   document.getElementById("linkJournalsOff").addEventListener("change", () => saveOptions());

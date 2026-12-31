@@ -44,31 +44,14 @@
       </div>
 
       <div class="grid-item">
-        <label>Retrieve citation counts</label>
+        <label for="citationCounts">Retrieve citation counts</label>
       </div>
       <div class="grid-item">
-        <input
-          type="radio"
-          id="citationCountsCrossref"
-          name="retrieveCitationCounts"
-          value="crossref"
-        />
-        <label for="citationCountsCrossref">From Crossref</label>
-        <input
-          type="radio"
-          id="citationCountsOpenAlex"
-          name="retrieveCitationCounts"
-          value="openalex"
-        />
-        <label for="citationCountsOpenAlex">From OpenAlex</label>
-        <input
-          type="radio"
-          id="retrieveCitationCountsOff"
-          name="retrieveCitationCounts"
-          value="off"
-          checked="checked"
-        />
-        <label for="retrieveCitationCountsOff">Off</label>
+        <select id="citationCounts">
+          <option value="off" selected>Off</option>
+          <option value="crossref">From Crossref</option>
+          <option value="openalex">From OpenAlex</option>
+        </select>
       </div>
 
       <div class="grid-item">
