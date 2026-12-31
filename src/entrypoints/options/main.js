@@ -78,6 +78,7 @@ async function restoreOptions() {
     savePdfs: true,
     takeSnapshots: false,
     retrieveCitationCounts: false,
+    citationCountSource: "crossref",
     linkJournals: true,
     skipDuplicates: true,
     httpPort: DEFAULT_PORT,
@@ -88,6 +89,7 @@ async function restoreOptions() {
   console.log("savePdfs = " + options.savePdfs);
   console.log("takeSnapshots = " + options.takeSnapshots);
   console.log("retrieveCitationCounts = " + options.retrieveCitationCounts);
+  console.log("citationCountSource = " + options.citationCountSource);
   console.log("linkJournals = " + options.linkJournals);
   console.log("skipDuplicates = " + options.skipDuplicates);
   console.log("httpPort = " + options.httpPort);
@@ -106,10 +108,12 @@ async function restoreOptions() {
   } else {
     document.getElementById("snapshotsOff").checked = true;
   }
-  if (options.retrieveCitationCounts) {
-    document.getElementById("retrieveCitationCountsOn").checked = true;
-  } else {
+  if (!options.retrieveCitationCounts) {
     document.getElementById("retrieveCitationCountsOff").checked = true;
+  } else if (options.citationCountSource === "openalex") {
+    document.getElementById("citationCountsOpenAlex").checked = true;
+  } else {
+    document.getElementById("citationCountsCrossref").checked = true;
   }
   if (options.linkJournals) {
     document.getElementById("linkJournalsOn").checked = true;
@@ -136,7 +140,10 @@ function saveOptions() {
   }
   var savePdfs = document.getElementById("savePdfsOn").checked;
   var takeSnapshots = document.getElementById("snapshotsOn").checked;
-  var retrieveCitationCounts = document.getElementById("retrieveCitationCountsOn").checked;
+  var retrieveCitationCounts = !document.getElementById("retrieveCitationCountsOff").checked;
+  var citationCountSource = document.getElementById("citationCountsOpenAlex").checked
+    ? "openalex"
+    : "crossref";
   var linkJournals = document.getElementById("linkJournalsOn").checked;
   var skipDuplicates = document.getElementById("skipDuplicatesOn").checked;
   var port = document.getElementById("portInput").value;
@@ -145,6 +152,7 @@ function saveOptions() {
     savePdfs: savePdfs,
     takeSnapshots: takeSnapshots,
     retrieveCitationCounts: retrieveCitationCounts,
+    citationCountSource: citationCountSource,
     linkJournals: linkJournals,
     skipDuplicates: skipDuplicates,
     httpPort: port,
@@ -185,9 +193,8 @@ async function init() {
   document.getElementById("snapshotsOn").addEventListener("change", () => saveOptions());
   document.getElementById("snapshotsOff").addEventListener("change", () => saveOptions());
 
-  document
-    .getElementById("retrieveCitationCountsOn")
-    .addEventListener("change", () => saveOptions());
+  document.getElementById("citationCountsCrossref").addEventListener("change", () => saveOptions());
+  document.getElementById("citationCountsOpenAlex").addEventListener("change", () => saveOptions());
   document
     .getElementById("retrieveCitationCountsOff")
     .addEventListener("change", () => saveOptions());

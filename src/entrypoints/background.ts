@@ -538,6 +538,7 @@ export default defineBackground({
       const options = await browser.storage.sync.get({
         takeSnapshots: false,
         retrieveCitationCounts: false,
+        citationCountSource: "crossref",
       });
 
       for (const item of items) {
@@ -549,7 +550,9 @@ export default defineBackground({
         }
       }
       assignCitationKeys(items);
-      if (options.retrieveCitationCounts) await addCitationCounts(items);
+      if (options.retrieveCitationCounts) {
+        await addCitationCounts(items, options.citationCountSource);
+      }
     }
 
     browser.runtime.onMessage.addListener(async function (message, sender, _sendResponse) {

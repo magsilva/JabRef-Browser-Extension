@@ -142,12 +142,14 @@ Publications without keywords on their page have no `keywords` field.
 
 ### Citation counts
 
-If you turn on "Retrieve citation counts from Crossref" in the options of the extension, imported papers get the field `citationcount`, which JabRef 6.0 or later also uses for its own citation counts.
+If you choose a source for "Retrieve citation counts" in the options of the extension, imported papers get the field `citationcount`, which JabRef 6.0 or later also uses for its own citation counts.
 
-- The number comes from [Crossref](https://www.crossref.org/), which only counts citations from works registered there. It is usually lower than that of Google Scholar.
-- Papers without a DOI, or with a DOI that is not registered with Crossref (e.g. arXiv preprints), get no `citationcount`.
-- If Crossref cannot be reached, the papers are imported without it.
-- The extension sends the DOIs of the imported papers to Crossref. This is why the option is off by default.
+- [Crossref](https://www.crossref.org/) only counts citations from works registered there.
+- [OpenAlex](https://openalex.org/) combines several sources, and also covers DOIs that are not registered with Crossref, e.g. those of arXiv preprints.
+- The numbers of the two sources differ, and are usually lower than those of Google Scholar.
+- Papers without a DOI, or with a DOI that the source does not know, get no `citationcount`.
+- If the source cannot be reached, the papers are imported without it.
+- The extension sends the DOIs of the imported papers to the source. This is why the option is off by default.
 
 ### PDF files
 
