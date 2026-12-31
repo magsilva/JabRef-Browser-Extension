@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getAccessDate } from "../src/utils/accessDate.js";
+import { selectAttachments } from "../src/utils/attachments.js";
 import { exportItemsWithCrossref } from "../src/utils/journalCrossref.js";
 
 // The real export translators run with a minimal browser environment
@@ -173,5 +174,30 @@ describe.each(["bibtex", "biblatex"])("url and urldate in %s", (mode) => {
     const bibtex = await exportItems([online, { ...online, DOI: undefined }], mode);
     expect(bibtex.match(/^\turl = /gm)).toHaveLength(1);
     expect(bibtex.match(/^\turldate = /gm)).toHaveLength(1);
+  });
+});
+
+describe.each(["bibtex", "biblatex"])("file in %s", (mode) => {
+  const attachments = [
+    { title: "PDF", url: "https://example.org/a.pdf", mimeType: "application/pdf" },
+    { title: "Data", url: "https://example.org/data" },
+    { title: "Link", url: "https://example.org/link", mimeType: "text/html", snapshot: false },
+    { title: "Snapshot", url: "https://example.org/page", mimeType: "text/html" },
+    { title: "Missing", mimeType: "application/pdf" },
+  ];
+
+  it.each([
+    [true, false, ["PDF", "Data", "Link"]],
+    [true, true, ["PDF", "Data", "Link", "Snapshot"]],
+    [false, true, ["Snapshot"]],
+    [false, false, []],
+  ])("with PDFs %s and snapshots %s has %j", async (savePdfs, takeSnapshots, expected) => {
+    const item = { ...paper, attachments: structuredClone(attachments) };
+    selectAttachments(item, { savePdfs, takeSnapshots });
+    const bibtex = await exportItems([item], mode);
+
+    const file = bibtex.match(/^\tfile = \{(.*)\},$/m)?.[1];
+    expect(file?.split(";").map((entry) => entry.split(":")[0]) ?? []).toEqual(expected);
+    if (!expected.length) expect(bibtex).not.toMatch(/\bfile\b/);
   });
 });
