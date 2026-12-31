@@ -92,6 +92,12 @@ If an imported entry has a DOI, `url` and `urldate` are omitted, because the DOI
 
 `shorttitle` is only exported if the website provides a short title. It is not derived from the title.
 
+### Keywords
+
+`keywords` contains the keywords that the website provides for the publication.
+If the importer of the website does not find any, the extension looks for them in the metadata of the page and in sections such as "Keywords" or "Author Tags".
+Publications without keywords on their page have no `keywords` field.
+
 ### PDF files
 
 By default, the links to PDFs and other attached files are exported in the `file` field, so that JabRef can download them.
