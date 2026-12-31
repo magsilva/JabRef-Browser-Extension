@@ -12,6 +12,11 @@ browser.runtime.onMessage.addListener(function (message, _sender, _sendResponse)
     console.log("JabRef: Popup closed");
   } else if (message.duplicatesFound) {
     showDuplicates(message.duplicatesFound, message.othersSent);
+  } else if (message.pdfsNotSaved) {
+    showPdfFailures(message.pdfsNotSaved);
+  } else if (message.onSavePdf) {
+    document.getElementById("status").textContent =
+      message.onSavePdf === "choosing" ? "Choose where to save the PDF..." : "Downloading PDF...";
   } else if (message.onConvertToBibtex) {
     document.getElementById("status").innerHTML = "Converting to BibTeX...";
   } else if (message.onSendToJabRef) {
@@ -114,6 +119,28 @@ function showDuplicates(duplicates, othersSent) {
   const button = document.getElementById("closeDuplicates");
   button.addEventListener("click", () => window.close());
   button.focus();
+}
+
+/** Tells which PDFs were not saved, and links to them. The popup stays open. */
+function showPdfFailures(failures) {
+  clearTimeout(closeTimer);
+  document.getElementById("status").hidden = true;
+  document.getElementById("pdfFailuresList").replaceChildren(
+    ...failures.map(({ title, url, error }) => {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = title || url;
+      const reason = document.createElement("div");
+      reason.className = "reason";
+      reason.textContent = error;
+      item.append(link, reason);
+      return item;
+    }),
+  );
+  document.getElementById("pdfFailures").hidden = false;
 }
 
 function showError(message) {

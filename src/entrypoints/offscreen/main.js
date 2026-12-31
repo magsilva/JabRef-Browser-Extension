@@ -81,7 +81,19 @@ async function runExport({ items, mode, properNames }) {
   }
 }
 
-const HANDLERS = { runTranslators, exportItems: runExport };
+async function loadPdf({ url }) {
+  try {
+    return { blobUrl: await fetchPdfAsBlobUrl(url) };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+async function releasePdf({ blobUrl }) {
+  URL.revokeObjectURL(blobUrl);
+}
+
+const HANDLERS = { runTranslators, exportItems: runExport, fetchPdf: loadPdf, releasePdf };
 
 browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const handler = HANDLERS[msg?.type];
