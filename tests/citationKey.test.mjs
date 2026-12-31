@@ -16,7 +16,7 @@ const keyOf = (creators, date = "2026-02-01") => buildCitationKey({ creators, da
 describe("citation key", () => {
   it("depends on the number of authors", () => {
     expect(keyOf([ada])).toBe("Ada.Lovelace:2026");
-    expect(keyOf([ada, alan])).toBe("Ada.Turing:2026");
+    expect(keyOf([ada, alan])).toBe("Ada.Lovelace-Alan.Turing:2026");
     expect(keyOf([ada, alan, grace])).toBe("Ada.Lovelace-etal:2026");
     expect(keyOf([ada, alan, grace, alan])).toBe("Ada.Lovelace-etal:2026");
   });
@@ -32,8 +32,8 @@ describe("citation key", () => {
     expect(keyOf([author(firstName, lastName)])).toBe(key);
   });
 
-  it("names both authors if the first one is an organization", () => {
-    expect(keyOf([{ lastName: "ACM", creatorType: "author" }, alan])).toBe("ACM.Turing:2026");
+  it("uses the whole name of organizations", () => {
+    expect(keyOf([{ lastName: "ACM", creatorType: "author" }, alan])).toBe("ACM-Alan.Turing:2026");
   });
 
   it("only counts authors", () => {

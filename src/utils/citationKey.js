@@ -61,8 +61,7 @@ function authorsOf({ creators = [] }) {
  * Returns the citation key of the item, or undefined if its authors or year are unknown.
  *
  * - One author: `FirstName.LastName:Year`
- * - Two authors: `FirstName.LastName:Year` with the first name of the first author and the last
- *   name of the second author
+ * - Two authors: `FirstName.LastName-FirstName.LastName:Year`
  * - More authors: `FirstName.LastName-etal:Year` with the names of the first author
  */
 export function buildCitationKey(item) {
@@ -70,12 +69,11 @@ export function buildCitationKey(item) {
   const year = item.date?.match(/(?<!\d)\d{4}(?!\d)/)?.[0];
   if (!authors.length || !year) return undefined;
 
-  const [first, second] = authors;
-  const lastName = lastNameOf(authors.length === 2 ? second : first);
-  // Organizations have no first name. With two authors, their name still has to be part of the key.
-  const firstName = firstNameOf(first) || (authors.length === 2 ? lastNameOf(first) : "");
-  const names = [firstName, lastName].filter(Boolean).join(".");
-  return `${names}${authors.length > 2 ? "-etal" : ""}:${year}`;
+  // Organizations have no first name
+  const names = authors.map((author) =>
+    [firstNameOf(author), lastNameOf(author)].filter(Boolean).join("."),
+  );
+  return `${names.length > 2 ? `${names[0]}-etal` : names.join("-")}:${year}`;
 }
 
 /** Returns "a" to "z", followed by "aa", "ab" etc. */

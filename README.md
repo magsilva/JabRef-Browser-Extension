@@ -69,11 +69,11 @@ Note that some classic BibTeX styles (e.g. `abbrv`) print articles with a `cross
 
 The citation key is generated from the names of the authors and the year:
 
-| Authors       | Citation key                                            | Example                  |
-| ------------- | ------------------------------------------------------- | ------------------------ |
-| One           | `FirstName.LastName:Year`                               | `Ada.Lovelace:2026`      |
-| Two           | First name of the first, last name of the second author | `Ada.Turing:2026`        |
-| More than two | `FirstName.LastName-etal:Year` with the first author    | `Ada.Lovelace-etal:2026` |
+| Authors       | Citation key                                         | Example                         |
+| ------------- | ---------------------------------------------------- | ------------------------------- |
+| One           | `FirstName.LastName:Year`                            | `Ada.Lovelace:2026`             |
+| Two           | `FirstName.LastName-FirstName.LastName:Year`         | `Ada.Lovelace-Alan.Turing:2026` |
+| More than two | `FirstName.LastName-etal:Year` with the first author | `Ada.Lovelace-etal:2026`        |
 
 Only the first given name is used. Accents, spaces and punctuation are removed from names.
 If several entries imported together would get the same key, a letter is appended.
