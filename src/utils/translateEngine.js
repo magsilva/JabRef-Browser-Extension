@@ -1,3 +1,4 @@
+import { addMissingKeywords } from "./keywords.js";
 import {
   DEFAULT_PROPER_NAMES,
   protectNamesInTitles,
@@ -38,7 +39,7 @@ export async function createTranslateEngine(location) {
       const onTranslatorFallback = (args) => {
         console.log("Translator fallback handler called with args %o", args);
       };
-      return await TranslateWeb.translate({
+      const result = await TranslateWeb.translate({
         doc,
         translate,
         location: doc.location.href,
@@ -47,6 +48,9 @@ export async function createTranslateEngine(location) {
         onItemSaving,
         onTranslatorFallback,
       });
+      // On a list of publications, the page does not describe the imported one
+      if (translators[0].itemType !== "multiple") addMissingKeywords(result.items, doc);
+      return result;
     },
   };
 }
