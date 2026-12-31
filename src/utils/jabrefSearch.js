@@ -33,9 +33,9 @@ export function issnCondition(item) {
 /**
  * Runs the queries against all libraries open in JabRef.
  *
- * @returns {Promise<Map<string, Set<string>>[]>} for each query, the ids of the libraries with a match by citation key
+ * @returns {Promise<{libraryId: string, entryId: string}[][]>} the matches of each query
  */
-async function runQueries(queries, baseUrl, signal) {
+async function fetchMatches(queries, baseUrl, signal) {
   const response = await fetch(`${baseUrl}libraries:query`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -47,9 +47,19 @@ async function runQueries(queries, baseUrl, signal) {
   }
 
   const { results } = await response.json();
-  return queries.map((_, index) => {
+  return queries.map((_, index) => results[index].matches);
+}
+
+/**
+ * Runs the queries against all libraries open in JabRef.
+ *
+ * @returns {Promise<Map<string, Set<string>>[]>} for each query, the ids of the libraries with a match by citation key
+ */
+async function runQueries(queries, baseUrl, signal) {
+  const results = await fetchMatches(queries, baseUrl, signal);
+  return results.map((matches) => {
     const librariesByKey = new Map();
-    for (const { libraryId, entryId } of results[index].matches) {
+    for (const { libraryId, entryId } of matches) {
       if (entryId === UNSET_CITATION_KEY) continue;
       if (!librariesByKey.has(entryId)) librariesByKey.set(entryId, new Set());
       librariesByKey.get(entryId).add(libraryId);
@@ -124,6 +134,47 @@ export async function findCandidates(queries, conditions, baseUrl, signal) {
     // The key may belong to an unrelated entry in the current library
     const isUnambiguous = [...provides.libraries].every((id) => candidate.libraries.has(id));
     if (isUnambiguous) found.push({ ...candidate, provides });
+  }
+  return found;
+}
+
+/**
+ * Finds an entry of the current library for each of the queries. In contrast to `findCandidates`,
+ * this includes entries without citation key.
+ *
+ * @param {string[]} queries
+ * @returns {Promise<({key: string | undefined} | undefined)[]>} the first match of each query
+ */
+export async function findInCurrentLibrary(queries, baseUrl, signal) {
+  const results = await fetchMatches(queries, baseUrl, signal);
+  if (!results.some((matches) => matches.length)) return queries.map(() => undefined);
+
+  // JabRef does not tell which library is the current one. A citation key that only one of them
+  // uses identifies it.
+  const [librariesByKey] = await runQueries(['citationkey != ""'], baseUrl, signal);
+  const uniqueKeys = new Map();
+  for (const [key, [library, ...others]] of librariesByKey) {
+    if (!others.length && !uniqueKeys.has(library)) uniqueKeys.set(library, key);
+  }
+
+  const checks = new Map();
+  const isPresent = (key) => {
+    if (!checks.has(key)) checks.set(key, isInCurrentLibrary(key, baseUrl, signal));
+    return checks.get(key);
+  };
+
+  const found = [];
+  for (const matches of results) {
+    let match;
+    for (const { libraryId, entryId } of matches) {
+      const key = entryId === UNSET_CITATION_KEY ? undefined : entryId;
+      const probe = uniqueKeys.get(libraryId) ?? key;
+      if (probe !== undefined && (await isPresent(probe))) {
+        match = { key };
+        break;
+      }
+    }
+    found.push(match);
   }
   return found;
 }

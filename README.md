@@ -41,6 +41,17 @@ Once the JabRef browser extension has extracted the references and downloaded th
 You might want to configure JabRef so that new entries are always imported in an already opened instance of JabRef.
 For this, activate "Remote operation" under the Network tab in the JabRef Preferences.
 
+### Papers that are already in your library
+
+If your current JabRef library already contains a paper, the extension tells you so and does not send it again.
+
+- The paper is searched by its DOI. If it has none, or no entry has this DOI, an entry with the same title and authors counts as the same paper, even if that entry has a different DOI or year.
+- Case, punctuation and braces of titles are ignored. Authors are compared by their last names; the entry may end the list with `and others`.
+- If you import several references at once, only the new ones are sent.
+- If JabRef cannot be asked, everything is imported.
+
+This requires JabRef 6.0 or later with its HTTP server enabled, and a library that has been saved to a file. You can turn it off in the options of the extension. It does not apply to PDF files and to websites that are imported as a simple reference.
+
 ### Link articles to journal entries
 
 If your current JabRef library contains an entry for the journal of an imported article, the article refers to it with `crossref` and omits the fields it inherits (`journal`, `issn`, `publisher`, `address`).

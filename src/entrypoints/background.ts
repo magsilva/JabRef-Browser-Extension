@@ -422,6 +422,21 @@ export default defineBackground({
       return exportItemsWithCrossref(items, mode, await getBaseUrl(), runExport);
     }
 
+    /*
+    Returns the items that the current JabRef library does not contain yet, and the others along
+    with the existing entry.
+    */
+    async function separateDuplicates(items) {
+      const { skipDuplicates } = await browser.storage.sync.get({ skipDuplicates: true });
+      if (!skipDuplicates) return { newItems: items, duplicates: [] };
+
+      const existing = await findDuplicates(items, await getBaseUrl());
+      return {
+        newItems: items.filter((item) => !existing.has(item)),
+        duplicates: Array.from(existing, ([{ title }, entry]) => ({ title, ...entry })),
+      };
+    }
+
     async function prepareForExport(items) {
       const options = await browser.storage.sync.get({ savePdfs: true, takeSnapshots: false });
 
@@ -494,11 +509,21 @@ export default defineBackground({
           }
           const { url, items } = message;
           const conversionMode = await getConversionMode();
-          await prepareForExport(items);
-          await browser.runtime.sendMessage({ onConvertToBibtex: "convertStarted" });
-          const bib = await exportForJabRef(items, conversionMode);
-          console.debug("JabRef: Exported BibTeX: %o", bib);
-          await sendBibTexToJabRef(bib);
+          const { newItems, duplicates } = await separateDuplicates(items);
+          if (newItems.length || !duplicates.length) {
+            await prepareForExport(newItems);
+            await browser.runtime.sendMessage({ onConvertToBibtex: "convertStarted" });
+            const bib = await exportForJabRef(newItems, conversionMode);
+            console.debug("JabRef: Exported BibTeX: %o", bib);
+            await sendBibTexToJabRef(bib);
+          }
+          if (duplicates.length) {
+            console.log("JabRef: Not sent, as already in the library: %o", duplicates);
+            await browser.runtime.sendMessage({
+              duplicatesFound: duplicates,
+              othersSent: newItems.length > 0,
+            });
+          }
         } else if (message.eval) {
           console.debug(
             "JabRef: eval in background.js: %o",

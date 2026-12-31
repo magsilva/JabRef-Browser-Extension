@@ -73,3 +73,19 @@ h1 {
   margin: 6px 0;
   white-space: pre-wrap;
 }
+
+#duplicates {
+  max-width: 420px;
+  margin-bottom: 1em;
+}
+
+#duplicatesList {
+  max-height: 240px;
+  margin: 0;
+  overflow: auto;
+}
+
+#duplicatesList .match {
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
