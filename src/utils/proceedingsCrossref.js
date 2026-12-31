@@ -20,6 +20,14 @@ function yearCondition(year) {
   return anyOf([`year == ${quote(year)}`, `date =~ ${quote(`^${year}`)}`]);
 }
 
+/** The year may also be given only as part of the name. */
+function sameYearCondition(field, year) {
+  return anyOf([
+    yearCondition(year),
+    `(year = "" AND date = "" AND ${field} =~ ${quote(`(^|[^0-9])${year}([^0-9]|$)`)})`,
+  ]);
+}
+
 function similarCondition(field, { same, other }) {
   const condition = `${field} =~ ${quote(same)}`;
   return other ? `(${condition} AND ${field} !=~ ${quote(other)})` : condition;
@@ -46,11 +54,13 @@ export function buildProceedingsQueries(item) {
         : sameBooktitle,
   };
   if (year) {
-    const sameYear = yearCondition(year);
-    if (similar)
-      criteria.similarBooktitle = `${similarCondition("booktitle", similar)} AND ${sameYear}`;
-    criteria.title = `title == ${quote(booktitle)} AND ${sameYear}`;
-    if (similar) criteria.similarTitle = `${similarCondition("title", similar)} AND ${sameYear}`;
+    if (similar) {
+      criteria.similarBooktitle = `${similarCondition("booktitle", similar)} AND ${sameYearCondition("booktitle", year)}`;
+    }
+    criteria.title = `title == ${quote(booktitle)} AND ${sameYearCondition("title", year)}`;
+    if (similar) {
+      criteria.similarTitle = `${similarCondition("title", similar)} AND ${sameYearCondition("title", year)}`;
+    }
   }
   return Object.entries(criteria).map(([criterion, condition]) => ({
     type: ENTRY_TYPE,

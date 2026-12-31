@@ -121,6 +121,39 @@ describe("findProceedingsEntry", () => {
     expect(await findKey({ proceedingsTitle })).toBeUndefined();
   });
 
+  const sigcse = "56th ACM Technical Symposium on Computer Science Education";
+  it("finds the proceedings of the first volume", async () => {
+    const booktitle = `${sigcse} (SIGCSE 2025)`;
+    const entry = { type: "proceedings", key: "proceedings:sigcse:2025", booktitle };
+    const proceedingsTitle = `Proceedings of the ${sigcse} V. 1`;
+    for (const year of ["2025", undefined]) {
+      openInJabRef([{ ...entry, year }]);
+      expect(await findKey({ proceedingsTitle, date: "2025-02-12" })).toBe(entry.key);
+    }
+    expect(await findKey({ proceedingsTitle, date: "2024-02-12" })).toBeUndefined();
+  });
+
+  it.each([
+    ["V. 1", "", true],
+    ["Volume 1", " V. 1", true],
+    ["(Volume 1: Long Papers)", " (SIGCSE 2025)", true],
+    ["", " (SIGCSE 2025), Part I", true],
+    ["V. 2", " (SIGCSE 2025) Vol. 2", true],
+    ["Part II", " V. 2 (SIGCSE 2025)", true],
+    ["(Volume 2: Short Papers)", " (Volume 2: Short Papers)", true],
+    ["V. 2", "", false],
+    ["V. 2", " (SIGCSE 2025)", false],
+    ["V. 2", " V. 1", false],
+    ["V. 1", " V. 2", false],
+    ["V. 1", " V. 12", false],
+    ["", " V. 2", false],
+    ["(Volume 2: Short Papers)", "", false],
+  ])("compares volumes: %j and %j", async (volume, other, isSame) => {
+    openInJabRef([{ ...forge, title: `${sigcse}${other}` }]);
+    const key = await findKey({ proceedingsTitle: `Proceedings of the ${sigcse} ${volume}` });
+    expect(key).toBe(isSame ? forge.key : undefined);
+  });
+
   it("only considers proceedings, and does not choose between equally good matches", async () => {
     openInJabRef([{ ...forge, type: "book" }]);
     expect(await find()).toBeNull();
