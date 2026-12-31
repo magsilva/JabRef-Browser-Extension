@@ -69,6 +69,42 @@ describe("export with crossref", () => {
   });
 });
 
+describe("export of conference papers with crossref", () => {
+  it.each(["bibtex", "biblatex"])("replaces the proceedings fields in %s", async (mode) => {
+    const conferencePaper = {
+      ...paper,
+      itemType: "conferencePaper",
+      publicationTitle: undefined,
+      journalAbbreviation: undefined,
+      issue: undefined,
+      proceedingsTitle: "2nd International Conference on AI Foundation Models (Forge 2026)",
+      publisher: "ACM",
+      place: "New York, NY, USA",
+      ISBN: "979-8-4007-1111-1",
+      series: "FORGE '26",
+    };
+    assignCitationKeys([conferencePaper]);
+    const full = await exportItems([conferencePaper], mode);
+    expect(full).toContain("\tbooktitle = {2nd International Conference on");
+
+    const linked = await exportItemsWithCrossref(
+      [conferencePaper],
+      mode,
+      "http://jabref/",
+      exportItems,
+    );
+    const inherited =
+      /^\t(booktitle|publisher|address|location|isbn|issn|series|volume|date|month|year) = .*\n/gm;
+    expect(full.match(inherited)).toHaveLength(mode === "bibtex" ? 9 : 8);
+    expect(linked).toContain("@inproceedings{P.Parthasarathy:2026,");
+    expect(linked).toBe(
+      full
+        .replace(inherited, "")
+        .replace(/@inproceedings\{.*\n/, (start) => `${start}\tcrossref = {journal:acm:toce},\n`),
+    );
+  });
+});
+
 describe("citation key", () => {
   it.each(["bibtex", "biblatex"])("is exported in %s", async (mode) => {
     // The export translators simplify the keys that they generate for recently added items

@@ -65,6 +65,30 @@ For example, articles of the _ACM Transactions on Computing Education_ are linke
 This requires JabRef 6.0 or later with its HTTP server enabled. You can turn it off in the options of the extension.
 Note that some classic BibTeX styles (e.g. `abbrv`) print articles with a `crossref` differently: they cite the journal entry and omit volume, number and year.
 
+### Link conference papers to proceedings
+
+In the same way, conference papers (`inproceedings`) refer to the entry of the type `proceedings` in your current library that contains them.
+For example, papers with the booktitle _2nd International Conference on AI Foundation Models and Software Engineering (Forge 2025)_ are linked to this entry:
+
+```bibtex
+@proceedings{forge:2025,
+  title     = {International Conference on AI Foundation Models and Software Engineering},
+  booktitle = {International Conference on AI Foundation Models and Software Engineering},
+  year      = {2025},
+}
+```
+
+- The `booktitle` of the proceedings is compared first. If there is no match, their `title` and `year` have to match.
+- What precedes the name of the conference is optional: "Proceedings of the", the year, the edition and organizers such as ACM or IEEE. So is the acronym at the end. If both names contain them, they must not contradict each other.
+- The year has to be the same (in `year`, `date` or, if both are missing, in the name), unless the `booktitle` is identical and names an edition or year.
+- Companion volumes and workshops are distinguished from the main proceedings. Numbered volumes such as "V. 1" and "V. 2" are linked to an entry for that volume or, if there is none, to an entry that names no volume.
+- `address`, `year`, `month` (`location` and `date` in BibLaTeX), `isbn`, `issn` and `series` are always omitted. Thus, the proceedings should have a `year`. `booktitle`, `publisher`, `editor` and `volume` are only omitted if the proceedings provide them.
+- If the `booktitle` ends with the number of the volume, the paper gets it as `volume`, e.g. `volume = {1}` for "V. 1", unless the proceedings provide the same `volume`.
+- BibTeX does not use the `title` of the proceedings as `booktitle`. Thus, the paper keeps its `booktitle` unless the proceedings have one, too. BibLaTeX does not need it.
+- If there is no match, or more than one, the paper is imported with all its fields.
+
+The option to turn off links to journal entries applies here, too.
+
 ### Citation keys
 
 The citation key is generated from the names of the authors and the year:
