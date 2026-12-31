@@ -15,9 +15,15 @@ export function setSandbox(sandbox) {
   ZU = sandbox.ZU;
   Zotero = sandbox.Zotero;
   Z = sandbox.Zotero;
-  requestJSON = sandbox.requestJSON;
-  requestText = sandbox.requestText;
-  text = sandbox.text;
-  attr = sandbox.attr;
+  // Import and export translators do not have the following helpers. If a web translator calls such
+  // a translator, it still needs its own ones afterwards, e.g. ScienceDirect after reading RIS.
+  requestJSON = sandbox.requestJSON ?? requestJSON;
+  requestText = sandbox.requestText ?? requestText;
+  text = sandbox.text ?? text;
+  attr = sandbox.attr ?? attr;
   DOMParser = sandbox.DOMParser || DOMParser;
+  // Translators use these helpers without importing them
+  for (const name of ["request", "requestDocument", "innerText"]) {
+    if (sandbox[name]) globalThis[name] = sandbox[name];
+  }
 }
