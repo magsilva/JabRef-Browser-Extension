@@ -433,6 +433,7 @@ export default defineBackground({
           item.accessDate = getAccessDate();
         }
       }
+      assignCitationKeys(items);
     }
 
     browser.runtime.onMessage.addListener(async function (message, sender, _sendResponse) {
