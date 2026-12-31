@@ -74,6 +74,12 @@ You can edit the list of proper names in the options of the extension.
 
 If an imported entry has a DOI, `url` and `urldate` are omitted, because the DOI already links to the publication.
 
+### PDF files
+
+By default, the links to PDFs and other attached files are exported in the `file` field, so that JabRef can download them.
+If you turn off "Save PDF files" in the options of the extension, they are not saved and entries have no `file` field.
+Snapshots of web pages have their own option, which is off by default. If you turn it on, they are still exported in `file`.
+
 ## About this Add-On
 
 Internally, this browser extension uses the magic of Zotero's site translators.

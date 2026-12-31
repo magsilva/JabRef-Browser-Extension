@@ -300,11 +300,13 @@ export default defineBackground({
       var url = tab.url;
       var urlEscaped = tab.url.replace(":", "\\:");
       var date = getAccessDate();
+      const { savePdfs } = await browser.storage.sync.get({ savePdfs: true });
+      const fileField = savePdfs ? `file={:${urlEscaped}:PDF},` : "";
 
       // Construct a manual Bibtex Entry for the PDF
       var bibtexString = `@misc{,\
 		title={${title}},\
-		file={:${urlEscaped}:PDF},\
+		${fileField}\
 		url = {${url}},\
 		urlDate={${date}},\
 		}`;
@@ -421,30 +423,10 @@ export default defineBackground({
     }
 
     async function prepareForExport(items) {
-      const { takeSnapshots } = await browser.storage.sync.get({ takeSnapshots: false });
+      const options = await browser.storage.sync.get({ savePdfs: true, takeSnapshots: false });
 
-      for (var i = 0; i < items.length; i++) {
-        var item = items[i];
-        for (var j = 0; j < item.attachments.length; j++) {
-          var attachment = item.attachments[j];
-
-          var isLink =
-            attachment.mimeType === "text/html" || attachment.mimeType === "application/xhtml+xml";
-          if (isLink && attachment.snapshot !== false) {
-            // Snapshot
-            if (takeSnapshots && attachment.url) {
-              attachment.localPath = attachment.url;
-            } else {
-              // Ignore
-            }
-          } else {
-            // Normal file
-            // Pretend we downloaded the file since otherwise it is not exported
-            if (attachment.url) {
-              attachment.localPath = attachment.url;
-            }
-          }
-        }
+      for (const item of items) {
+        selectAttachments(item, options);
 
         // Fix date string: the exporters need a date without time
         if (item.accessDate) {

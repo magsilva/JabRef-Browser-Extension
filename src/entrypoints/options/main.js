@@ -75,6 +75,7 @@ function checkConnections({ httpPort }) {
 async function restoreOptions() {
   const options = await browser.storage.sync.get({
     exportMode: ExportMode.BibTeX,
+    savePdfs: true,
     takeSnapshots: false,
     retrieveCitationCounts: false,
     linkJournals: true,
@@ -83,6 +84,7 @@ async function restoreOptions() {
   });
 
   console.log("exportMode = " + options.exportMode);
+  console.log("savePdfs = " + options.savePdfs);
   console.log("takeSnapshots = " + options.takeSnapshots);
   console.log("retrieveCitationCounts = " + options.retrieveCitationCounts);
   console.log("linkJournals = " + options.linkJournals);
@@ -91,6 +93,11 @@ async function restoreOptions() {
     document.getElementById("exportBiblatex").checked = true;
   } else {
     document.getElementById("exportBibtex").checked = true;
+  }
+  if (options.savePdfs) {
+    document.getElementById("savePdfsOn").checked = true;
+  } else {
+    document.getElementById("savePdfsOff").checked = true;
   }
   if (options.takeSnapshots) {
     document.getElementById("snapshotsOn").checked = true;
@@ -120,12 +127,14 @@ function saveOptions() {
   } else {
     exportMode = ExportMode.BibTeX;
   }
+  var savePdfs = document.getElementById("savePdfsOn").checked;
   var takeSnapshots = document.getElementById("snapshotsOn").checked;
   var retrieveCitationCounts = document.getElementById("retrieveCitationCountsOn").checked;
   var linkJournals = document.getElementById("linkJournalsOn").checked;
   var port = document.getElementById("portInput").value;
   const options = {
     exportMode: exportMode,
+    savePdfs: savePdfs,
     takeSnapshots: takeSnapshots,
     retrieveCitationCounts: retrieveCitationCounts,
     linkJournals: linkJournals,
@@ -160,6 +169,9 @@ async function init() {
 
   document.getElementById("exportBiblatex").addEventListener("change", () => saveOptions());
   document.getElementById("exportBibtex").addEventListener("change", () => saveOptions());
+
+  document.getElementById("savePdfsOn").addEventListener("change", () => saveOptions());
+  document.getElementById("savePdfsOff").addEventListener("change", () => saveOptions());
 
   document.getElementById("snapshotsOn").addEventListener("change", () => saveOptions());
   document.getElementById("snapshotsOff").addEventListener("change", () => saveOptions());
