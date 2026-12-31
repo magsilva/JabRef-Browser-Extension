@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getAccessDate } from "../src/utils/accessDate.js";
 import { selectAttachments } from "../src/utils/attachments.js";
+import { assignCitationKeys } from "../src/utils/citationKey.js";
 import { exportItemsWithCrossref } from "../src/utils/journalCrossref.js";
 
 // The real export translators run with a minimal browser environment
@@ -65,6 +66,21 @@ describe("export with crossref", () => {
         .replace(inherited, "")
         .replace(/@article\{.*\n/, (start) => `${start}\tcrossref = {journal:acm:toce},\n`),
     );
+  });
+});
+
+describe("citation key", () => {
+  it.each(["bibtex", "biblatex"])("is exported in %s", async (mode) => {
+    // The export translators simplify the keys that they generate for recently added items
+    const items = [1, 2].map(() => ({
+      ...paper,
+      dateAdded: "2026-12-31",
+      extra: "Citation Key: x",
+    }));
+    assignCitationKeys(items);
+    const linked = await exportItemsWithCrossref(items, mode, "http://jabref/", exportItems);
+    expect(linked).toContain("@article{P.Parthasarathy:2026,\n\tcrossref = {journal:acm:toce},");
+    expect(linked).toContain("@article{P.Parthasarathy:2026a,\n\tcrossref = {journal:acm:toce},");
   });
 });
 

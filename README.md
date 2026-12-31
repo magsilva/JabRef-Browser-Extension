@@ -65,6 +65,20 @@ For example, articles of the _ACM Transactions on Computing Education_ are linke
 This requires JabRef 6.0 or later with its HTTP server enabled. You can turn it off in the options of the extension.
 Note that some classic BibTeX styles (e.g. `abbrv`) print articles with a `crossref` differently: they cite the journal entry and omit volume, number and year.
 
+### Citation keys
+
+The citation key is generated from the names of the authors and the year:
+
+| Authors       | Citation key                                         | Example                         |
+| ------------- | ---------------------------------------------------- | ------------------------------- |
+| One           | `FirstName.LastName:Year`                            | `Ada.Lovelace:2026`             |
+| Two           | `FirstName.LastName-FirstName.LastName:Year`         | `Ada.Lovelace-Alan.Turing:2026` |
+| More than two | `FirstName.LastName-etal:Year` with the first author | `Ada.Lovelace-etal:2026`        |
+
+Only the first given name is used. Accents, spaces and punctuation are removed from names.
+If several entries imported together would get the same key, a letter is appended.
+The key is not compared with the entries that are already in your library.
+
 ### Braces in titles
 
 Acronyms and proper names in titles are exported in braces, e.g. `{HTML}` and `{Java}`, so that BibTeX styles keep their capitals.
