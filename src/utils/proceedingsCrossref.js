@@ -107,13 +107,12 @@ export async function findProceedingsEntry(item, mode, baseUrl, signal) {
   if (!queries.length) return null;
 
   // BibTeX only inherits fields of the same name. BibLaTeX uses the title of the proceedings as
-  // booktitle, and treats address as an alias of location.
+  // booktitle.
   const isBiblatex = mode === "biblatex";
   const volume = numberedVolumeOf(item);
   const provided = {
     booktitle: isBiblatex ? '(title != "" OR booktitle != "")' : 'booktitle != ""',
     publisher: 'publisher != ""',
-    place: isBiblatex ? '(address != "" OR location != "")' : 'address != ""',
     editor: 'editor != ""',
     // The paper must not inherit the number of another volume
     volume: volume ? `volume == ${quote(volume)}` : 'volume != ""',
@@ -148,7 +147,8 @@ export async function findProceedingsEntry(item, mode, baseUrl, signal) {
 /**
  * Returns a copy of the paper without the fields it inherits from its proceedings.
  *
- * ISBN, ISSN and series describe the proceedings, not the paper. Thus, they are always removed.
+ * ISBN, ISSN, series, address and date describe the proceedings, not the paper. Thus, they are always
+ * removed. The citation key has to be assigned before, as it contains the year.
  * The number of the volume moves from the booktitle to its own field.
  */
 export function withoutProceedingsFields(item, covered) {
@@ -156,12 +156,13 @@ export function withoutProceedingsFields(item, covered) {
   delete result.ISBN;
   delete result.ISSN;
   delete result.series;
+  delete result.place;
+  delete result.date;
   if (covered.booktitle) {
     delete result.proceedingsTitle;
     delete result.publicationTitle;
   }
   if (covered.publisher) delete result.publisher;
-  if (covered.place) delete result.place;
   if (covered.volume) {
     delete result.volume;
   } else {

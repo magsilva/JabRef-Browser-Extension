@@ -205,7 +205,7 @@ describe("findProceedingsEntry", () => {
 
   it("reports what the proceedings provide", async () => {
     openInJabRef([forge]);
-    expect(Object.values((await find()).covered)).toEqual(Array(5).fill(false));
+    expect(Object.values((await find()).covered)).toEqual(Array(4).fill(false));
 
     openInJabRef([
       {
@@ -220,21 +220,20 @@ describe("findProceedingsEntry", () => {
     expect((await find()).covered).toEqual({
       booktitle: true,
       publisher: true,
-      place: false,
       editor: true,
       volume: true,
     });
   });
 
-  it("knows that only BibLaTeX uses the title as booktitle and address as location", async () => {
-    openInJabRef([{ ...forge, location: "Ottawa" }]);
-    expect((await find(paper, "bibtex")).covered).toMatchObject({ booktitle: false, place: false });
-    expect((await find(paper, "biblatex")).covered).toMatchObject({ booktitle: true, place: true });
+  it("knows that only BibLaTeX uses the title as booktitle", async () => {
+    openInJabRef([forge]);
+    expect((await find(paper, "bibtex")).covered).toMatchObject({ booktitle: false });
+    expect((await find(paper, "biblatex")).covered).toMatchObject({ booktitle: true });
   });
 });
 
 describe("withoutProceedingsFields", () => {
-  it("removes covered fields, ISBN, ISSN and series, and leaves the item untouched", () => {
+  it("removes covered fields and those of the proceedings, and leaves the item untouched", () => {
     const author = { lastName: "A", creatorType: "author" };
     const item = {
       ...paper,
@@ -247,10 +246,9 @@ describe("withoutProceedingsFields", () => {
       creators: [author, { lastName: "E", creatorType: "editor" }],
     };
     const copy = structuredClone(item);
-    expect(withoutProceedingsFields(item, { booktitle: true, place: true, editor: true })).toEqual({
+    expect(withoutProceedingsFields(item, { booktitle: true, editor: true })).toEqual({
       itemType: "conferencePaper",
       title: paper.title,
-      date: paper.date,
       publisher: "ACM",
       volume: "3",
       creators: [author],

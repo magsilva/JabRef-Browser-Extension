@@ -83,6 +83,7 @@ describe("export of conference papers with crossref", () => {
       ISBN: "979-8-4007-1111-1",
       series: "FORGE '26",
     };
+    assignCitationKeys([conferencePaper]);
     const full = await exportItems([conferencePaper], mode);
     expect(full).toContain("\tbooktitle = {2nd International Conference on");
 
@@ -92,8 +93,10 @@ describe("export of conference papers with crossref", () => {
       "http://jabref/",
       exportItems,
     );
-    const inherited = /^\t(booktitle|publisher|address|location|isbn|issn|series|volume) = .*\n/gm;
-    expect(full.match(inherited)).toHaveLength(7);
+    const inherited =
+      /^\t(booktitle|publisher|address|location|isbn|issn|series|volume|date|month|year) = .*\n/gm;
+    expect(full.match(inherited)).toHaveLength(mode === "bibtex" ? 9 : 8);
+    expect(linked).toContain("@inproceedings{P.Parthasarathy:2026,");
     expect(linked).toBe(
       full
         .replace(inherited, "")
