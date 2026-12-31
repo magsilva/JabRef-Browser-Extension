@@ -79,6 +79,29 @@ describe("findJournalEntry", () => {
     expect((await find())?.key).toBe("toce");
   });
 
+  it.each(["journal", "misc"])("matches the English name of a %s", async (type) => {
+    const entry = {
+      type,
+      key: "rbie",
+      journal: "Revista Brasileira de Informática na Educação",
+      "journal-en": "Brazilian Journal of Computers in Education",
+      publisher: "SBC",
+    };
+    openInJabRef([entry]);
+    for (const publicationTitle of [
+      "Brazilian Journal of Computers in Education",
+      "Braz. J. Comput. Educ.",
+      "Revista Brasileira de Informática na Educação",
+    ]) {
+      expect((await find({ publicationTitle, publisher: "SBC" }))?.key).toBe("rbie");
+    }
+    const publicationTitle = "Brazilian Journal of Computers in Education";
+    expect(await find({ publicationTitle, publisher: "ACM" })).toBeNull();
+    // The article would lose the name of its journal
+    openInJabRef([{ ...entry, journal: undefined }]);
+    expect(await find({ publicationTitle, publisher: "SBC" })).toBeNull();
+  });
+
   it("treats all spellings of ACM as the same publisher", async () => {
     for (const stored of ACM_NAMES) {
       openInJabRef([{ ...toce, issn: undefined, publisher: stored }]);

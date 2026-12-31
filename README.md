@@ -75,6 +75,7 @@ For example, articles of the _ACM Transactions on Computing Education_ are linke
 - The entry has the type `journal`, or `misc` without an `author`, and a `journal` or `journaltitle`.
 - It matches if its `issn` or `e-issn` contains an ISSN of the article. Otherwise, the name of the journal and, if known for the article, the publisher have to match.
 - Names also match if they are abbreviated or lack the publisher in front: `ACM Trans. Comput. Educ.` is the same as `Transactions on Computing Education` published by ACM.
+- The name is also compared with the field `journal-en`, which can hold the English name of the journal.
 - If several entries match equally well, the article is not linked.
 - `issn`, `publisher` and `address` are only omitted if the journal entry provides them.
 - If there is no match, or more than one, the article is imported with all its fields.
@@ -95,7 +96,7 @@ For example, papers with the booktitle _2nd International Conference on AI Found
 }
 ```
 
-- The `booktitle` of the proceedings is compared first. If there is no match, their `title` and `year` have to match.
+- The `booktitle` of the proceedings and `booktitle-en`, which can hold the English one, are compared first. If there is no match, their `title` and `year` have to match.
 - What precedes the name of the conference is optional: "Proceedings of the", the year, the edition and organizers such as ACM or IEEE. So is the acronym at the end. If both names contain them, they must not contradict each other.
 - The year has to be the same (in `year`, `date` or, if both are missing, in the name), unless the `booktitle` is identical and names an edition or year.
 - Companion volumes and workshops are distinguished from the main proceedings. Numbered volumes such as "V. 1" and "V. 2" are linked to an entry for that volume or, if there is none, to an entry that names no volume.

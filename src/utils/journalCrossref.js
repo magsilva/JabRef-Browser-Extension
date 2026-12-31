@@ -15,12 +15,16 @@ const LOOKUP_TIMEOUT_MS = 3000;
 // Entry types that may describe a journal, most preferred first
 const JOURNAL_ENTRY_TYPES = ["journal", "misc"];
 
+// Fields that are compared to the name of the journal. "journal-en" is its English name.
+const NAME_FIELDS = ["journal", "journaltitle", "journal-en"];
+
+// Articles do not inherit "journal-en". Thus, it is not sufficient.
 const HAS_JOURNAL_NAME = '(journal != "" OR journaltitle != "")';
 
 function nameCondition(name) {
   const value = normalize(name);
   if (!value) return null;
-  return anyOf([`journal == ${quote(value)}`, `journaltitle == ${quote(value)}`]);
+  return anyOf(NAME_FIELDS.map((field) => `${field} == ${quote(value)}`));
 }
 
 /**
@@ -30,7 +34,7 @@ function similarNameCondition(name, publisher, allowAbbreviations) {
   const names = similarJournalNames(name, publisher);
   if (!names) return null;
   return anyOf(
-    ["journal", "journaltitle"].flatMap((field) => {
+    NAME_FIELDS.flatMap((field) => {
       const conditions = [`${field} =~ ${quote(names.same)}`];
       if (allowAbbreviations) {
         const abbreviated = `${field} =~ ${quote(names.abbreviated)}`;
