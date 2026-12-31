@@ -139,7 +139,7 @@ Publications without keywords on their page have no `keywords` field.
 After JabRef has received an entry, the extension downloads the PDF of the publication and asks you where to save it.
 The entry does not refer to the PDF, i.e. it has no `file` field.
 
-- The suggested file name consists of the citation key and the title, without characters that are not allowed in file names.
+- The suggested file name is the title of the publication, without characters that are not allowed in file names.
 - If you cancel, the entry stays in JabRef and no PDF is saved. If you import several references at once, you are asked for each PDF until you cancel.
 - If the PDF cannot be downloaded, e.g. because you have no access to it, the popup tells you why and links to it.
 - No PDF is saved if JabRef did not receive the entry or already contained it.

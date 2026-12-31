@@ -12,11 +12,10 @@ export function pdfUrlsOf(item, pageUrl) {
     .map(({ url }) => new URL(url, pageUrl).href);
 }
 
-/** Suggests a file name without characters that are not allowed on some operating system. */
-export function pdfFileName({ citationKey, title }) {
-  const name = [citationKey, title?.replace(/<\/?[a-z][^<>]*>/gi, "")]
-    .filter(Boolean)
-    .join(" - ")
+/** Suggests the title as file name, without characters that are not allowed on some operating system. */
+export function pdfFileName({ title }) {
+  const name = (title ?? "")
+    .replace(/<\/?[a-z][^<>]*>/gi, "")
     .replace(/\.pdf$/i, "")
     // Browsers also reject invisible formatting characters
     .replace(/\p{Cf}/gu, "")

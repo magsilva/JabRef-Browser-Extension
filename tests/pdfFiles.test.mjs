@@ -24,7 +24,7 @@ describe("pdfFileName", () => {
   it.each([
     [
       { citationKey: "Ada.Lovelace:2026", title: "Games: A <i>New</i> Way?" },
-      "Ada.Lovelace_2026 - Games - A New Way.pdf",
+      "Games - A New Way.pdf",
     ],
     [{ title: "a/b\\c\n\u200Bd.pdf" }, "a_b_c d.pdf"],
     [{ title: "..." }, "paper.pdf"],
