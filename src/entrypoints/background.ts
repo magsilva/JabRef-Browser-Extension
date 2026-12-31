@@ -314,6 +314,12 @@ export default defineBackground({
       return cfg.exportMode || "bibtex";
     }
 
+    async function exportForJabRef(items, mode) {
+      const { linkJournals } = await browser.storage.sync.get({ linkJournals: true });
+      if (!linkJournals) return exportItems(items, mode);
+      return exportItemsWithCrossref(items, mode, await getBaseUrl(), exportItems);
+    }
+
     async function prepareForExport(items) {
       const { takeSnapshots } = await browser.storage.sync.get({ takeSnapshots: false });
 
@@ -398,7 +404,7 @@ export default defineBackground({
           const conversionMode = await getConversionMode();
           await prepareForExport(items);
           await browser.runtime.sendMessage({ onConvertToBibtex: "convertStarted" });
-          const bib = await exportItems(items, conversionMode);
+          const bib = await exportForJabRef(items, conversionMode);
           console.debug("JabRef: Exported BibTeX: %o", bib);
           await sendBibTexToJabRef(bib);
         } else if (message.eval) {

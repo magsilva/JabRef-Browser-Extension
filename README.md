@@ -41,6 +41,28 @@ Once the JabRef browser extension has extracted the references and downloaded th
 You might want to configure JabRef so that new entries are always imported in an already opened instance of JabRef.
 For this, activate "Remote operation" under the Network tab in the JabRef Preferences.
 
+### Link articles to journal entries
+
+If your current JabRef library contains an entry for the journal of an imported article, the article refers to it with `crossref` and omits the fields it inherits (`journal`, `issn`, `publisher`, `address`).
+For example, articles of the _ACM Transactions on Computing Education_ are linked to this entry:
+
+```bibtex
+@journal{journal:acm:toce,
+  journal   = {ACM Transactions on Computing Education},
+  publisher = {Association for Computing Machinery},
+  address   = {New York, NY, USA},
+  issn      = {1946-6226},
+}
+```
+
+- The entry has the type `journal`, or `misc` without an `author`, and a `journal` or `journaltitle`.
+- It matches if its `issn` or `e-issn` contains an ISSN of the article. Otherwise, the name of the journal and, if known for the article, the publisher have to match.
+- `issn`, `publisher` and `address` are only omitted if the journal entry provides them.
+- If there is no match, or more than one, the article is imported with all its fields.
+
+This requires JabRef 6.0 or later with its HTTP server enabled. You can turn it off in the options of the extension.
+Note that some classic BibTeX styles (e.g. `abbrv`) print articles with a `crossref` differently: they cite the journal entry and omit volume, number and year.
+
 ## About this Add-On
 
 Internally, this browser extension uses the magic of Zotero's site translators.

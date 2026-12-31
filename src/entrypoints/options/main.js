@@ -76,12 +76,14 @@ async function restoreOptions() {
     exportMode: ExportMode.BibTeX,
     takeSnapshots: false,
     retrieveCitationCounts: false,
+    linkJournals: true,
     httpPort: DEFAULT_PORT,
   });
 
   console.log("exportMode = " + options.exportMode);
   console.log("takeSnapshots = " + options.takeSnapshots);
   console.log("retrieveCitationCounts = " + options.retrieveCitationCounts);
+  console.log("linkJournals = " + options.linkJournals);
   console.log("httpPort = " + options.httpPort);
   if (options.exportMode === ExportMode.BibLaTeX) {
     document.getElementById("exportBiblatex").checked = true;
@@ -98,6 +100,11 @@ async function restoreOptions() {
   } else {
     document.getElementById("retrieveCitationCountsOff").checked = true;
   }
+  if (options.linkJournals) {
+    document.getElementById("linkJournalsOn").checked = true;
+  } else {
+    document.getElementById("linkJournalsOff").checked = true;
+  }
 
   document.getElementById("portInput").value = options.httpPort;
   return options;
@@ -112,11 +119,13 @@ function saveOptions() {
   }
   var takeSnapshots = document.getElementById("snapshotsOn").checked;
   var retrieveCitationCounts = document.getElementById("retrieveCitationCountsOn").checked;
+  var linkJournals = document.getElementById("linkJournalsOn").checked;
   var port = document.getElementById("portInput").value;
   const options = {
     exportMode: exportMode,
     takeSnapshots: takeSnapshots,
     retrieveCitationCounts: retrieveCitationCounts,
+    linkJournals: linkJournals,
     httpPort: port,
   };
   browser.storage.sync.set(options);
@@ -139,6 +148,9 @@ async function init() {
   document
     .getElementById("retrieveCitationCountsOff")
     .addEventListener("change", () => saveOptions());
+
+  document.getElementById("linkJournalsOn").addEventListener("change", () => saveOptions());
+  document.getElementById("linkJournalsOff").addEventListener("change", () => saveOptions());
 
   const portInput = document.getElementById("portInput");
   const portChanged = () => {
