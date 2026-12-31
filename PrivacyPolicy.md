@@ -28,6 +28,7 @@ The accessed information (like the content of the current website) is only used 
 
 Certain operations you perform in JabRef may trigger requests to public third-party services such as Zotero, Crossref or the Library of Congress for metadata retrieval.
 These third parties may log your IP address and search terms (e.g., DOI, ISBN or the current URL) according to their privacy policies, but no other identifying information is provided.
+If you turn on the retrieval of citation counts in the options, the extension sends the DOIs of the papers you import to Crossref.
 
 ## Changes To This Privacy Policy
 
