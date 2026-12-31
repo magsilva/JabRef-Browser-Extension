@@ -1,7 +1,7 @@
 /**
  * Puts braces around proper names in exported titles, so that BibTeX styles keep their capitals.
  *
- * Acronyms are already protected by the export translators.
+ * Acronyms are already protected by the export translators, but including the ending of plurals.
  */
 
 // Names that are also common words (e.g. Go, Scratch, Spring, Oracle) are left out on purpose:
@@ -99,5 +99,17 @@ export function protectNamesInTitles(bibtex) {
   return bibtex.replace(
     /^(\t(?:title|shorttitle|booktitle) = \{)(.*)(\},?)$/gm,
     (_, start, title, end) => start + protectNames(title) + end,
+  );
+}
+
+/**
+ * Moves the plural ending of protected acronyms out of the braces, e.g. "{APIs}" becomes "{API}s".
+ *
+ * Braces that delimit the value of a field or the argument of a LaTeX command are kept.
+ */
+export function unprotectPluralEndings(bibtex) {
+  return bibtex.replace(
+    /(?<!= |[a-zA-Z])\{([\p{L}\d]+(?:S(?=es\})|[\p{Lu}\d](?=s\})))(e?s)\}/gu,
+    "{$1}$2",
   );
 }

@@ -76,13 +76,18 @@ describe("braces in titles", () => {
     ],
     [
       "Teaching HTML and UML-Based APIs in LaTeX",
-      "Teaching {HTML} and {UML}-Based {APIs} in {LaTeX}",
+      "Teaching {HTML} and {UML}-Based {API}s in {LaTeX}",
     ],
     [
       "Java and Python-Based Courses: Python's Role in Latin America",
       "{Java} and {Python}-Based Courses: {Python}'s Role in {Latin America}",
     ],
     ["From C++ and C# to R: A Study", "From {C++} and {C\\#} to {R}: A Study"],
+    [
+      "IDEs, GPUs, PhDs and Mobile OSes: DevOps for <i>LLMs</i> on AWS",
+      "{IDE}s, {GPU}s, {PhD}s and Mobile {OS}es: {DevOps} for \\textit{{LLM}s} on {AWS}",
+    ],
+    ["APIs", "{API}s"],
     ["Managing R&D & Javanese Culture", "Managing R\\&D \\& Javanese Culture"],
     ["The <i>Java</i> Way in JavaScript", "The \\textit{Java} Way in {JavaScript}"],
     // Only names are capitalized
@@ -91,6 +96,11 @@ describe("braces in titles", () => {
       "A study of novice programmers using {Greenfoot}: The case of students in {Maringá}",
     ],
   ];
+
+  it.each(["bibtex", "biblatex"])("keep the braces of the field in %s", async (mode) => {
+    const bibtex = await exportItems([{ ...paper, tags: [{ tag: "APIs" }] }], mode);
+    expect(bibtex).toMatch(/\tkeywords = \{(APIs|\{API\}s)\},\n/);
+  });
 
   describe.each(["bibtex", "biblatex"])("in %s", (mode) => {
     it.each(titles)("only protect acronyms and names: %s", async (title, expected) => {
