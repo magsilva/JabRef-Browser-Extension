@@ -120,6 +120,20 @@ describe("citation key", () => {
   });
 });
 
+describe("citation count", () => {
+  it.each(["bibtex", "biblatex"])("is exported in %s", async (mode) => {
+    const items = [{ ...paper, citationCount: 4 }, { ...paper }, { ...paper, citationCount: 0 }];
+    assignCitationKeys(items);
+    const counts = (bibtex) =>
+      bibtex.split(/^@/m).map((entry) => entry.match(/^\tcitationcount = \{(\d+)\},$/m)?.[1]);
+
+    expect(counts(await exportItems(items, mode))).toEqual([undefined, "4", undefined, "0"]);
+    const linked = await exportItemsWithCrossref(items, mode, "http://jabref/", exportItems);
+    expect(linked).toContain("\tcrossref = {journal:acm:toce},");
+    expect(counts(linked)).toEqual([undefined, "4", undefined, "0"]);
+  });
+});
+
 describe("braces in titles", () => {
   const titles = [
     // Capitalized words

@@ -140,6 +140,17 @@ If an imported entry has a DOI, `url` and `urldate` are omitted, because the DOI
 If the importer of the website does not find any, the extension looks for them in the metadata of the page and in sections such as "Keywords" or "Author Tags".
 Publications without keywords on their page have no `keywords` field.
 
+### Citation counts
+
+If you choose a source for "Retrieve citation counts" in the options of the extension, imported papers get the field `citationcount`, which JabRef 6.0 or later also uses for its own citation counts.
+
+- [Crossref](https://www.crossref.org/) only counts citations from works registered there.
+- [OpenAlex](https://openalex.org/) combines several sources, and also covers DOIs that are not registered with Crossref, e.g. those of arXiv preprints.
+- The numbers of the two sources differ, and are usually lower than those of Google Scholar.
+- Papers without a DOI, or with a DOI that the source does not know, get no `citationcount`.
+- If the source cannot be reached, the papers are imported without it.
+- The extension sends the DOIs of the imported papers to the source. This is why the option is off by default.
+
 ### PDF files
 
 After JabRef has received an entry, the extension downloads the PDF of the publication and asks you where to save it.

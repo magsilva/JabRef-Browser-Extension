@@ -535,7 +535,11 @@ export default defineBackground({
     }
 
     async function prepareForExport(items) {
-      const options = await browser.storage.sync.get({ takeSnapshots: false });
+      const options = await browser.storage.sync.get({
+        takeSnapshots: false,
+        retrieveCitationCounts: false,
+        citationCountSource: "crossref",
+      });
 
       for (const item of items) {
         selectAttachments(item, options);
@@ -546,6 +550,9 @@ export default defineBackground({
         }
       }
       assignCitationKeys(items);
+      if (options.retrieveCitationCounts) {
+        await addCitationCounts(items, options.citationCountSource);
+      }
     }
 
     browser.runtime.onMessage.addListener(async function (message, sender, _sendResponse) {
