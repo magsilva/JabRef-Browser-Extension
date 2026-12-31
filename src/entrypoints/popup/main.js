@@ -74,10 +74,17 @@ async function onPopupOpened() {
     appendLog("Popup opened, starting translator run", "info");
     const resp = await browser.runtime.sendMessage({ type: "popupOpened" });
     if (resp && resp.ok) appendLog("Background acknowledged request", "info");
-    else appendLog(`Background error: ${resp && resp.error ? resp.error : "unknown"}`, "error");
+    else showError(resp && resp.error ? resp.error : "unknown");
   } catch (e) {
     console.error("Failed to send popupOpened message", e);
+    showError(e.message);
   }
+}
+
+function showError(message) {
+  document.getElementById("status").textContent = "Import failed";
+  document.getElementById("log-box").open = true;
+  appendLog(`Error: ${message}`);
 }
 
 function appendLog(text) {

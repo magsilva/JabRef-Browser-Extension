@@ -108,34 +108,65 @@ export default defineBackground({
       return tabInfo.get(tab.id);
     }
 
-    function inspectTab(tab) {
-      // We cannot inject content scripts into PDF: https://bugzilla.mozilla.org/show_bug.cgi?id=1454760
-      // Thus, our detection algorithm silently fails in this case
-      // Try to detect these situations by calling a content script; this fails
-      return browser.scripting
-        .executeScript({
+    async function inspectTab(tab) {
+      // The caller registers this inspection right after this call returned
+      await Promise.resolve();
+      const inspection = inspections.get(tab.id);
+      // The user may navigate in the meantime. A late result must not replace that of the new page.
+      const isOutdated = () => inspection !== inspections.get(tab.id);
+
+      try {
+        const [{ result: contentType }] = await browser.scripting.executeScript({
           target: { tabId: tab.id },
           func: getDocumentContentType,
-        })
-        .then(async (_result) => {
-          tabInfo.set(tab.id, { isPDF: false });
-          try {
-            await lookForTranslators(tab);
-          } catch (error) {
-            console.error("JabRef: Error searching for translators", error);
-          }
-        })
-        .catch((error) => {
-          console.debug(`JabRef: Error calling content script: ${error}`);
-
-          // Assume a PDF is displayed in this tab
-          browserAction.show(tab.id);
-          browserAction.setTitle({
-            tabId: tab.id,
-            title: "Import references into JabRef as PDF",
-          });
-          tabInfo.set(tab.id, { isPDF: true });
         });
+        if (isOutdated()) return;
+        if (contentType === "application/pdf") {
+          onPdf(tab.id);
+          return;
+        }
+        tabInfo.set(tab.id, { isPDF: false });
+        const translatorsInfo = await lookForTranslators(tab);
+        if (!isOutdated()) onTranslators(translatorsInfo, tab.id);
+      } catch (error) {
+        if (isOutdated()) return;
+        console.warn("JabRef: Error inspecting tab", error);
+
+        // We cannot inject content scripts into PDF: https://bugzilla.mozilla.org/show_bug.cgi?id=1454760
+        // But this also fails for other reasons, e.g. if the page is replaced while it is still loading
+        const isPDF = await isPdfUrl(tab.url);
+        if (isOutdated()) return;
+        if (isPDF) {
+          onPdf(tab.id);
+        } else {
+          tabInfo.set(tab.id, { isPDF: false, error });
+          browserAction.show(tab.id);
+        }
+      }
+    }
+
+    async function isPdfUrl(url) {
+      if (/\.pdf$/i.test(new URL(url).pathname)) return true;
+      try {
+        const response = await fetch(url, {
+          method: "HEAD",
+          credentials: "include",
+          signal: AbortSignal.timeout(5000),
+        });
+        return /^application\/pdf\b/i.test(response.headers.get("Content-Type") ?? "");
+      } catch (error) {
+        console.debug("JabRef: Could not determine the content type", error);
+        return false;
+      }
+    }
+
+    function onPdf(tabId) {
+      browserAction.show(tabId);
+      browserAction.setTitle({
+        tabId: tabId,
+        title: "Import references into JabRef as PDF",
+      });
+      tabInfo.set(tabId, { isPDF: true });
     }
 
     /*
@@ -144,15 +175,12 @@ export default defineBackground({
     async function lookForTranslators(tab) {
       console.log("JabRef: Searching for translators for %o", tab);
 
-      const inspection = inspections.get(tab.id);
       await initTranslateEngine(tab);
       const response = await browser.tabs.sendMessage(tab.id, {
         type: "detectTranslators",
         url: tab.url,
       });
-      const translatorsInfo = response?.translatorsInfo || [];
-      // Ignore the result if the user navigated in the meantime
-      if (inspection === inspections.get(tab.id)) onTranslators(translatorsInfo, tab.id);
+      return response?.translatorsInfo || [];
     }
 
     async function evalInTab(tabsId, code) {
@@ -420,8 +448,15 @@ export default defineBackground({
           });
           var tab = tabs[0];
           var info = await getTabInfo(tab);
+          if (info?.error) {
+            // The page may not have been ready back then
+            installInTab(tab);
+            info = await getTabInfo(tab);
+          }
 
-          if (!info) {
+          if (info?.error) {
+            throw new Error(`Cannot read ${tab.url}: ${info.error.message}`);
+          } else if (!info) {
             return { ok: false, error: `Cannot import from ${tab.url}` };
           } else if (info.isPDF) {
             console.log("JabRef: Export PDF in tab %o", JSON.parse(JSON.stringify(tab)));
