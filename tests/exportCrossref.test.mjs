@@ -102,6 +102,19 @@ describe("braces in titles", () => {
     expect(bibtex).toMatch(/\tkeywords = \{(APIs|\{API\}s)\},\n/);
   });
 
+  it.each(["bibtex", "biblatex"])("use the configured names in %s", async (mode) => {
+    const title = "GitHub Copilot, Scratch, C# and Q&A.Net (Beta) at Coca-Cola for Java Courses";
+    const names = "Scratch,GitHub  Copilot\nC#, , Q&A.Net (Beta), Coca-Cola, [a-z]*|\\";
+    const withNames = await exportItems([{ ...paper, title }], mode, names);
+    expect(withNames).toContain(
+      "\ttitle = {{GitHub Copilot}, {Scratch}, {C\\#} and {Q\\&A.Net (Beta)} at {Coca-Cola} for Java Courses},\n",
+    );
+    const withoutNames = await exportItems([{ ...paper, title }], mode, "");
+    expect(withoutNames).toContain(
+      "\ttitle = {{GitHub} Copilot, Scratch, C\\# and Q\\&A.Net (Beta) at Coca-Cola for Java Courses},\n",
+    );
+  });
+
   describe.each(["bibtex", "biblatex"])("in %s", (mode) => {
     it.each(titles)("only protect acronyms and names: %s", async (title, expected) => {
       const bibtex = await exportItems([{ ...paper, title, shortTitle: title }], mode);

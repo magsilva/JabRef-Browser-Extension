@@ -73,9 +73,9 @@ async function runTranslators({ url, translatorsInfo }) {
   }
 }
 
-async function runExport({ items, mode }) {
+async function runExport({ items, mode, properNames }) {
   try {
-    return { bibtex: await exportItems(items, mode) };
+    return { bibtex: await exportItems(items, mode, properNames) };
   } catch (e) {
     return { error: String(e) };
   }

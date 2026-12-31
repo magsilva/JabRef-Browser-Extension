@@ -1,3 +1,4 @@
+import { DEFAULT_PROPER_NAMES } from "../../utils/properNames.js";
 import "./style.css";
 
 var ExportMode = Object.freeze({
@@ -78,6 +79,7 @@ async function restoreOptions() {
     retrieveCitationCounts: false,
     linkJournals: true,
     httpPort: DEFAULT_PORT,
+    properNames: DEFAULT_PROPER_NAMES,
   });
 
   console.log("exportMode = " + options.exportMode);
@@ -107,6 +109,7 @@ async function restoreOptions() {
   }
 
   document.getElementById("portInput").value = options.httpPort;
+  document.getElementById("properNames").value = options.properNames;
   return options;
 }
 
@@ -132,6 +135,25 @@ function saveOptions() {
   return options;
 }
 
+/** Saved separately, because the browser rejects lists that are too long for the synchronized storage. */
+async function saveProperNames() {
+  const properNames = document.getElementById("properNames").value.trim();
+  const status = document.getElementById("properNamesStatus");
+  try {
+    if (properNames === DEFAULT_PROPER_NAMES) {
+      // Not stored, so that changes of the defaults in later versions take effect
+      await browser.storage.sync.remove("properNames");
+    } else {
+      await browser.storage.sync.set({ properNames });
+    }
+    status.setAttribute("class", "alert-positive");
+    status.textContent = "Saved";
+  } catch (error) {
+    status.setAttribute("class", "alert-error");
+    status.textContent = `Not saved: ${error.message}`;
+  }
+}
+
 async function init() {
   const options = await restoreOptions();
   checkConnections(options);
@@ -151,6 +173,13 @@ async function init() {
 
   document.getElementById("linkJournalsOn").addEventListener("change", () => saveOptions());
   document.getElementById("linkJournalsOff").addEventListener("change", () => saveOptions());
+
+  const properNames = document.getElementById("properNames");
+  properNames.addEventListener("change", () => saveProperNames());
+  document.getElementById("resetProperNames").addEventListener("click", () => {
+    properNames.value = DEFAULT_PROPER_NAMES;
+    saveProperNames();
+  });
 
   const portInput = document.getElementById("portInput");
   const portChanged = () => {

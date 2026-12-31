@@ -77,6 +77,19 @@
           inputmode="numeric"
         />
       </div>
+
+      <div class="grid-item">
+        <label for="properNames">Proper names to keep in braces in titles</label>
+      </div>
+      <div class="grid-item">
+        <textarea id="properNames" rows="12" spellcheck="false"></textarea>
+        <p class="hint">
+          Separate names with commas or line breaks. Upper and lower case matter. Acronyms are
+          always kept in braces.
+        </p>
+        <button type="button" id="resetProperNames">Restore defaults</button>
+        <span id="properNamesStatus" role="status"></span>
+      </div>
     </div>
     <div class="grid-container">
       <div class="grid-header">

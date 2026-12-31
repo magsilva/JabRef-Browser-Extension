@@ -6,9 +6,9 @@
 
 // Names that are also common words (e.g. Go, Scratch, Spring, Oracle) are left out on purpose:
 // in a title with capitalized words, they cannot be told apart.
-const KNOWN_NAMES = `
+export const DEFAULT_PROPER_NAMES = `
   Ada, Clojure, Cobol, Dart, Elixir, Erlang, Fortran, Groovy, Haskell, Java, Julia, Kotlin, Lisp, Lua, Pascal,
-  Perl, Prolog, Python, Ruby, Rust, Scala, Simulink, Smalltalk, Solidity, Swift, Visual Basic, C, C++, C\\#, F\\#, R,
+  Perl, Prolog, Python, Ruby, Rust, Scala, Simulink, Smalltalk, Solidity, Swift, Visual Basic, C, C++, C#, F#, R,
   Android, Apache, Arduino, Bitcoin, Chrome, Coq, Debian, Django, Docker, Eclipse, Ethereum, Firefox, Git, Gradle,
   Hadoop, Hugging Face, Jenkins, Jupyter, Kaggle, Kubernetes, Linux, Maven, Minecraft, Moodle, Mozilla, Raspberry Pi,
   Stack Overflow, Ubuntu, Unix, Facebook, Google, Instagram, Microsoft, Microsoft Windows, Reddit, Twitter, Wikipedia,
@@ -29,24 +29,48 @@ const KNOWN_NAMES = `
   Greek, Hebrew, Hindi, Indian, Italian, Japanese, Korean, Latin, Mexican, Norwegian, Persian, Portuguese,
   Russian, Spanish, Swedish, Swiss, Turkish, Ukrainian, Vietnamese
 `
-  .split(",")
-  .map((name) => name.trim())
-  // Prefer "Latin America" over "Latin"
-  .sort((a, b) => b.length - a.length);
+  .trim()
+  .replace(/\s+/g, " ");
 
-const NAMES_PATTERN = KNOWN_NAMES.map((name) => name.replace(/[\\+]/g, "\\$&")).join("|");
+/** Splits the names configured by the user, which are separated by commas or line breaks. */
+function parseNames(names) {
+  return (
+    names
+      .split(/[,\n]/)
+      .map((name) => name.trim())
+      .filter(Boolean)
+      // Prefer "Latin America" over "Latin"
+      .sort((a, b) => b.length - a.length)
+  );
+}
 
-// Braced groups (already protected) and LaTeX commands, known names, other words, and other characters
-const TOKENS = new RegExp(
-  [
-    String.raw`(?<skipped>\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|\\[a-zA-Z]+)`,
-    // "\&" follows in e.g. "R&D"
-    String.raw`(?<name>(?<![\p{L}\p{M}\d]|\\&)(?:${NAMES_PATTERN})(?![\p{L}\p{M}\d]|\\&))`,
-    String.raw`(?<word>[\p{L}\d][\p{L}\p{M}\d]*)`,
-    String.raw`(?<other>[^])`,
-  ].join("|"),
-  "gu",
-);
+/** The pattern of a name in LaTeX. Some of its words may be in braces already, e.g. "{GitHub} Copilot". */
+function namePattern(name) {
+  return name
+    .split(/\s+/)
+    .map((word) => {
+      const latex = word.replace(/[#$%&_]/g, "\\$&");
+      const pattern = latex.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
+      return `(?:\\{${pattern}\\}|${pattern})`;
+    })
+    .join(" ");
+}
+
+/** Matches known names, braced groups (already protected) and LaTeX commands, other words, and other characters. */
+function buildTokenPattern(names) {
+  // Without names, this alternative must never match
+  const known = parseNames(names).map(namePattern).join("|") || "(?!)";
+  return new RegExp(
+    [
+      // "\&" follows in e.g. "R&D"
+      String.raw`(?<name>(?<![\p{L}\p{M}\d]|\\&)(?:${known})(?![\p{L}\p{M}\d]|\\&))`,
+      String.raw`(?<skipped>\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}|\\[a-zA-Z]+)`,
+      String.raw`(?<word>[\p{L}\d][\p{L}\p{M}\d]*)`,
+      String.raw`(?<other>[^])`,
+    ].join("|"),
+    "gu",
+  );
+}
 
 // Longer words that are usually written in lower case even if the other words are capitalized
 const MINOR_WORDS = new Set(
@@ -59,9 +83,9 @@ const MINOR_WORDS = new Set(
 
 const startsUpperCase = (word) => /^\p{Lu}/u.test(word);
 
-function tokenize(title) {
+function tokenize(title, tokenPattern) {
   let isStart = true;
-  return Array.from(title.matchAll(TOKENS), ({ 0: text, groups }) => {
+  return Array.from(title.matchAll(tokenPattern), ({ 0: text, groups }) => {
     const token = { text, isName: Boolean(groups.name), isWord: Boolean(groups.word), isStart };
     if (groups.other === undefined) isStart = false;
     else if (/[:.?!\u2013\u2014]/.test(text)) isStart = true;
@@ -83,22 +107,29 @@ function isSentenceCase(tokens) {
  * Protects known names. In titles in sentence case, every other capitalized word is a name, too.
  *
  * @param {string} title The LaTeX source of the title
+ * @param {RegExp} tokenPattern
  */
-export function protectNames(title) {
-  const tokens = tokenize(title);
+function protectNames(title, tokenPattern) {
+  const tokens = tokenize(title, tokenPattern);
   const sentenceCase = isSentenceCase(tokens);
   return tokens
-    .map(({ text, isName, isWord, isStart }) =>
-      isName || (sentenceCase && isWord && !isStart && startsUpperCase(text)) ? `{${text}}` : text,
-    )
+    .map(({ text, isName, isWord, isStart }) => {
+      if (isName) return `{${text.replace(/[{}]/g, "")}}`;
+      return sentenceCase && isWord && !isStart && startsUpperCase(text) ? `{${text}}` : text;
+    })
     .join("");
 }
 
-/** Protects the names in all titles of the exported BibTeX or BibLaTeX entries. */
-export function protectNamesInTitles(bibtex) {
+/**
+ * Protects the names in all titles of the exported BibTeX or BibLaTeX entries.
+ *
+ * @param {string} names The known names, separated by commas or line breaks
+ */
+export function protectNamesInTitles(bibtex, names) {
+  const tokenPattern = buildTokenPattern(names);
   return bibtex.replace(
     /^(\t(?:title|shorttitle|booktitle) = \{)(.*)(\},?)$/gm,
-    (_, start, title, end) => start + protectNames(title) + end,
+    (_, start, title, end) => start + protectNames(title, tokenPattern) + end,
   );
 }
 
