@@ -11,6 +11,7 @@ import "../../sources/zotero-utilities/schema.js";
 import { ZOTERO_TYPE_SCHEMA } from "../../sources/zotero-utilities/resource/zoteroTypeSchemaData.js";
 import "../../sources/zotero-utilities/cachedTypes.js";
 import "../../sources/zotero-translate/src/utilities_translate.js";
+import "./rdf.js";
 import "../../sources/zotero-translate/src/http.js";
 import "./http.js";
 import "./webRequestIntercept.js";
