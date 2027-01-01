@@ -65,7 +65,7 @@ function authorsOf({ creators = [] }) {
  * - One author: `FirstName.LastName:Year`
  * - Two authors: `FirstName.LastName-FirstName.LastName:Year`
  * - More authors: `FirstName.LastName-etal:Year` with the names of the first author
- * - Software: `software-Name`, regardless of its authors and year
+ * - Software: `software:Name`, regardless of its authors and year
  */
 export function buildCitationKey(item) {
   if (item.itemType === "computerProgram") return buildSoftwareKey(item);

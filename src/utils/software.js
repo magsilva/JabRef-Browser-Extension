@@ -1,10 +1,10 @@
 /**
- * Software is exported as `@misc{software-name, howpublished = software, ...}` in BibTeX.
+ * Software is exported as `@misc{software:name, howpublished = software, ...}` in BibTeX.
  */
 
-const PREFIX = "software-";
+const PREFIX = "software:";
 
-/** Returns the citation key of the software, e.g. "software-pytest-xflaky", or undefined. */
+/** Returns the citation key of the software, e.g. "software:pytest-xflaky", or undefined. */
 export function buildSoftwareKey({ title }) {
   const name = (title ?? "")
     // Names are often followed by a description, e.g. "ggplot2: Create Elegant Data Visualisations"

@@ -74,10 +74,10 @@ async function open(html, url) {
   return { translators: await detect(), translate };
 }
 
-async function importPage(available, { url = URL_, mode } = {}) {
+async function importPage(available, { url = URL_, mode, html = PAGE } = {}) {
   answers = available;
   requests.length = 0;
-  const { translators, translate } = await open(PAGE, url);
+  const { translators, translate } = await open(html, url);
   expect(translators[0].label).toBe("GitHub Repository");
   const { items } = await translate(document, translators);
   // As done by the background script
@@ -100,7 +100,7 @@ describe("GitHub", () => {
     async (url) => {
       const bibtex = await importPage(single, { url });
       expect(bibtex.trim().split("\n")).toEqual([
-        "@misc{software-pytest-xflaky,",
+        "@misc{software:pytest-xflaky,",
         "\thowpublished = software,",
         "\ttitle = {pytest-xflaky},",
         `\turl = {${URL_}},`,
@@ -117,7 +117,7 @@ describe("GitHub", () => {
 
   it("uses the type of BibLaTeX", async () => {
     const bibtex = await importPage(single, { mode: "biblatex" });
-    expect(bibtex).toContain("@software{software-pytest-xflaky,");
+    expect(bibtex).toContain("@software{software:pytest-xflaky,");
     expect(bibtex).toContain("\tauthor = {Ariede, Caio},");
     expect(bibtex).toContain("\tdate = {2024-09-16},");
     expect(bibtex).not.toContain("howpublished");
@@ -164,27 +164,48 @@ describe("GitHub", () => {
 
   it("only reads the page if the limit of requests is exceeded", async () => {
     const bibtex = await importPage({});
-    expect(bibtex).toContain("@misc{software-pytest-xflaky,\n\thowpublished = software,");
+    expect(bibtex).toContain("@misc{software:pytest-xflaky,\n\thowpublished = software,");
     expect(bibtex).toContain(`\tabstract = {${ABOUT}},`);
     expect(bibtex).not.toMatch(/\t(author|year|month) =/);
     expect(requests).toHaveLength(1);
   });
 
   it.each([
-    ["issues", page(`Crash · Issue #1 · ${NAME}`), `${URL_}/issues/1`],
-    ["marketing pages", page("GitHub Features", "website"), "https://github.com/features/actions"],
-  ])("does not import %s", async (_, html, url) => {
-    const { translators } = await open(html, url);
+    ["without metadata", "<html><head></head><body></body></html>"],
+    ["with the metadata of the previous page", page("GitHub Features", "website")],
+  ])("imports pages %s", async (_, html) => {
+    const bibtex = await importPage(single, { html });
+    expect(bibtex).toContain("\tauthor = {Ariede, Caio},");
+  });
+
+  it("does not use the description of the previous page", async () => {
+    const html = page("x").replace(`- ${NAME}`, "- other/project");
+    expect(await importPage({}, { html })).not.toContain("abstract");
+  });
+
+  it("removes emojis from the abstract", async () => {
+    const description = "🕵️‍♂️ Hunter™ for 10 ♂ :rocket: tests, a:b:c 🇧🇷";
+    const bibtex = await importPage({ ...single, [API]: { ...info, description } });
+    expect(bibtex).toContain("\tabstract = {Hunter™ for 10 tests, a:b:c},");
+  });
+
+  it.each([
+    `${URL_}/issues/1`,
+    "https://github.com/features/actions",
+    "https://github.com/Tesorio",
+    "https://github.com/search/advanced",
+  ])("does not import %s", async (url) => {
+    const { translators } = await open(PAGE, url);
     expect(translators.map(({ label }) => label)).not.toContain("GitHub Repository");
   });
 });
 
 describe("citation key of software", () => {
   it.each([
-    ["ggplot2: Create Elegant Data Visualisations", "software-ggplot2"],
-    ["zotero/translators: v1.0", "software-translators"],
-    ["Notepad++", "software-Notepad++"],
-    ["Visão Geral", "software-Visao-Geral"],
+    ["ggplot2: Create Elegant Data Visualisations", "software:ggplot2"],
+    ["zotero/translators: v1.0", "software:translators"],
+    ["Notepad++", "software:Notepad++"],
+    ["Visão Geral", "software:Visao-Geral"],
     ["", undefined],
   ])("%j", (title, key) => expect(buildSoftwareKey({ title })).toBe(key));
 });

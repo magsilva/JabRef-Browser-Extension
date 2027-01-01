@@ -196,7 +196,7 @@ it("finds software by its name and first author", async () => {
   };
   const existing = {
     type: "misc",
-    key: "software-pytest-xflaky",
+    key: "software:pytest-xflaky",
     title: "pytest-xflaky",
     author: "Caio Ariede",
   };

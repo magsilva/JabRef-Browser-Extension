@@ -28,22 +28,28 @@ const API = "https://api.github.com";
 const MAX_AUTHORS = 3;
 const BOT = /(\[bot\]|[-_ ]bot)$|^(dependabot|renovate|github[- ]actions|actions-user|web-flow)\b/i;
 
+// Addresses that look like a repository, e.g. https://github.com/features/actions
+const NO_OWNERS = new Set(
+  (
+    "about account apps codespaces collections contact customer-stories dashboard discussions " +
+    "enterprise events explore features gist issues join login logout marketplace mobile new " +
+    "notifications organizations orgs premium-support pricing pulls readme resources search security " +
+    "sessions settings signup site solutions sponsors stars team topics trending users watching why-github"
+  ).split(" "),
+);
+
 function pathOf(url) {
   const [owner, name, view] = new URL(url).pathname.split("/").slice(1);
-  return { fullName: `${owner}/${name}`, view };
+  return { owner, name, view, fullName: `${owner}/${name}` };
 }
 
-function detectWeb(doc, url) {
-  // Missing on the home page and on marketing pages
-  if (attr(doc, 'meta[property="og:type"]', "content") !== "object") return false;
-  const { fullName, view } = pathOf(url);
-  if (view === "blob" || view === "tree") return "computerProgram";
-  // Issues, discussions etc. have another title
-  const title = attr(doc, 'meta[property="og:title"]', "content")
-    .replace(/^GitHub - /, "")
-    .toLowerCase();
-  const expected = fullName.toLowerCase();
-  return title === expected || title.startsWith(`${expected}: `) ? "computerProgram" : false;
+// Only relies on the address: if the user follows a link, GitHub replaces the visible page, whereas
+// the metadata may be missing or still describe the previous page.
+function detectWeb(_doc, url) {
+  const { owner, name, view } = pathOf(url);
+  if (!name || NO_OWNERS.has(owner.toLowerCase())) return false;
+  // Issues, pull requests etc. are left to other importers
+  return !view || view === "blob" || view === "tree" ? "computerProgram" : false;
 }
 
 /** Returns the decoded answer and its headers, or an empty object if there is none. */
@@ -120,15 +126,21 @@ function toCreator(name) {
   return { lastName: name, creatorType: "programmer", fieldMode: name === "others" ? 0 : 1 };
 }
 
-/** The text of the section "About" in the metadata of the page. */
+/** The text of the section "About" in the metadata of the page, unless it is of another page. */
 function getAbout(doc, fullName) {
   const about = ZU.trimInternal(attr(doc, 'meta[property="og:description"]', "content"));
   const suffix = ` - ${fullName}`;
-  return (
-    about.toLowerCase().endsWith(suffix.toLowerCase()) ? about.slice(0, -suffix.length) : about
-  )
-    .replace(/ ?Contribute to \S+ development by creating an account on GitHub\.$/, "")
-    .trim();
+  return about.toLowerCase().endsWith(suffix.toLowerCase()) ? about.slice(0, -suffix.length) : "";
+}
+
+/** Removes emojis, including those written as e.g. ":rocket:". */
+function withoutEmojis(about) {
+  return ZU.trimInternal(
+    about
+      .replace(/(?![©®™])[\p{Extended_Pictographic}\p{Regional_Indicator}]/gu, "")
+      .replace(/[\u{1F3FB}-\u{1F3FF}\u200D\uFE0F\u20E3]/gu, "")
+      .replace(/(^|\s):[a-z0-9_+-]+:(?=\s|$)/g, "$1"),
+  );
 }
 
 async function doWeb(doc, url) {
@@ -140,7 +152,7 @@ async function doWeb(doc, url) {
   item.title = info?.name ?? fullName.split("/")[1];
   item.url = info?.html_url ?? `https://github.com/${fullName}`;
   item.accessDate = "CURRENT_TIMESTAMP";
-  item.abstractNote = info ? (info.description ?? "") : getAbout(doc, fullName);
+  item.abstractNote = withoutEmojis(info ? (info.description ?? "") : getAbout(doc, fullName));
   item.tags = info?.topics ?? [];
   item.libraryCatalog = "GitHub";
 

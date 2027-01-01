@@ -63,7 +63,7 @@ The abstract is imported in the language of the paper, along with all of its key
 On the page of a [GitHub](https://github.com/) repository, the software itself is imported:
 
 ```bibtex
-@misc{software-pytest-xflaky,
+@misc{software:pytest-xflaky,
   howpublished = software,
   title        = {pytest-xflaky},
   author       = {Ariede, Caio},
@@ -77,7 +77,7 @@ On the page of a [GitHub](https://github.com/) repository, the software itself i
 
 - The authors are the contributors: first the author of the first commit, then the others by their number of commits. Bots are left out. If there are more than three, only the first three are listed, followed by `and others`.
 - `month` and `year` are those of the first commit.
-- `abstract` is the text of the section "About", and `keywords` are the topics of the repository.
+- `abstract` is the text of the section "About" without emojis, and `keywords` are the topics of the repository.
 - `howpublished` refers to a BibTeX string, which your library can define: `@string{software = "Software"}`. It is added to software from other websites, too. In BibLaTeX, the entry has the type `software` instead.
 
 GitHub limits requests to 60 per hour, of which an import needs at least 3. Once the limit is exceeded, entries have neither authors nor a date. The same applies to private repositories.
@@ -141,7 +141,7 @@ The citation key is generated from the names of the authors and the year:
 | Two           | `FirstName.LastName-FirstName.LastName:Year`         | `Ada.Lovelace-Alan.Turing:2026` |
 | More than two | `FirstName.LastName-etal:Year` with the first author | `Ada.Lovelace-etal:2026`        |
 
-The key of software is `software-` followed by its name, e.g. `software-pytest-xflaky`.
+The key of software is `software:` followed by its name, e.g. `software:pytest-xflaky`.
 
 Only the first given name is used. Accents, spaces and punctuation are removed from names.
 If several entries imported together would get the same key, a letter is appended.
