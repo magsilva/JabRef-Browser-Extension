@@ -160,6 +160,10 @@ If an imported entry has a DOI, `url` and `urldate` are omitted, because the DOI
 
 `shorttitle` is only exported if the website provides a short title. It is not derived from the title.
 
+### Copyright
+
+Copyright statements and licenses of websites are not exported, i.e. entries have no `copyright` (BibTeX) or `rights` (BibLaTeX) field.
+
 ### Keywords
 
 `keywords` contains the keywords that the website provides for the publication.

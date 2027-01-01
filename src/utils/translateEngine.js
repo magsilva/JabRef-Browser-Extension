@@ -1,4 +1,5 @@
 import { writeCitationCounts } from "./citationCountField.js";
+import { withoutCopyright } from "./copyright.js";
 import { addMissingKeywords } from "./keywords.js";
 import {
   DEFAULT_PROPER_NAMES,
@@ -65,7 +66,7 @@ export async function exportItems(items, mode = "bibtex", properNames = DEFAULT_
   const translatorId = EXPORT_TRANSLATORS[mode] || EXPORT_TRANSLATORS.bibtex;
   const translate = new Zotero.Translate.Export();
   translate._translatorProvider = new TranslatorProvider();
-  translate.setItems(items.map(withoutRedundantUrl));
+  translate.setItems(items.map(withoutRedundantUrl).map(withoutCopyright));
   translate.setTranslator(translatorId);
   await translate.translate();
   const bibtex = writeCitationCounts(translate.string, items);
