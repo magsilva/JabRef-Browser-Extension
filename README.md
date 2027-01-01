@@ -166,14 +166,19 @@ If an imported entry has a DOI, `url` and `urldate` are omitted, because the DOI
 If the importer of the website does not find any, the extension looks for them in the metadata of the page and in sections such as "Keywords" or "Author Tags".
 Publications without keywords on their page have no `keywords` field.
 
-### Article numbers of ScienceDirect
+### Papers with a number instead of pages
 
-ScienceDirect provides the number of an article as its page, e.g. `pages = {112255}`.
-If such an article has no `number`, the article number is exported as `number`, and `pages` is determined from the PDF: an article whose PDF has 17 pages gets `pages = {1--17}`.
+Some journals and proceedings number their papers instead of their pages, and websites then provide that number as the page, e.g. `pages = {3}`.
+For such papers, the number is completed with the pages of the paper: paper 3 with 20 pages gets `pages = {3:1--20}`.
 
-- If the PDF cannot be downloaded, e.g. because you have no access to it, the article has no `pages`.
-- The PDF is downloaded for this even if "Save PDF files" is off. It is then not saved.
-- Articles with a page range or a `number`, and chapters of books, are not changed.
+- The length is taken from the website if it provides the number of pages, and from the PDF otherwise. The PDF is downloaded for this even if "Save PDF files" is off. It is then not saved.
+- If the length cannot be determined, e.g. because you have no access to the PDF, `pages` keeps the number.
+- The same applies to papers with a single page, as their number may be an actual page.
+- Papers with a page range, and chapters of books, are not changed.
+- If a website only provides the first page of a paper, it cannot be told apart from a paper number.
+
+Articles of ScienceDirect without `number` are an exception: the article number is exported as `number`, and the pages without it, e.g. `number = {112255}` and `pages = {1--17}`.
+If their length cannot be determined, they have no `pages`.
 
 ### Citation counts
 

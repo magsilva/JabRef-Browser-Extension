@@ -652,7 +652,7 @@ export default defineBackground({
           try {
             let sent = false;
             if (newItems.length || !duplicates.length) {
-              await separateArticleNumbers(newItems, url, (item) =>
+              await completePages(newItems, url, (item) =>
                 countPages(files[newItems.indexOf(item)], tabId),
               );
               await prepareForExport(newItems);

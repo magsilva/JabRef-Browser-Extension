@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { separateArticleNumbers } from "../src/utils/articleNumbers.js";
+import { completePages } from "../src/utils/articleNumbers.js";
 import { countPdfPages } from "../src/utils/pdfPages.js";
 import { setupTranslationContext } from "../src/utils/translationContext.js";
 
@@ -131,10 +131,10 @@ describe("countPdfPages", () => {
   });
 });
 
-describe("separateArticleNumbers", () => {
+describe("completePages on ScienceDirect", () => {
   const article = (fields) => ({ itemType: "journalArticle", pages: "112255", ...fields });
   const separate = async (item, url = URL_, countPages = async () => 17) => {
-    await separateArticleNumbers([item], url, countPages);
+    await completePages([item], url, countPages);
     return item;
   };
 
@@ -159,9 +159,8 @@ describe("separateArticleNumbers", () => {
   });
 
   it.each([
-    [{ issue: "3" }],
     [{ pages: "101-117" }],
-    [{ pages: "e0112255" }],
+    [{ issue: "3", pages: "101-117" }],
     [{ pages: undefined }],
     [{ itemType: "bookSection", pages: "12" }],
   ])("does not change articles with %j", async (fields) => {
@@ -170,13 +169,82 @@ describe("separateArticleNumbers", () => {
     expect(countPages).not.toHaveBeenCalled();
   });
 
-  it("only applies to ScienceDirect, also through a library proxy", async () => {
-    expect(await separate(article(), "https://dl.acm.org/doi/10.1145/1")).toEqual(article());
+  it("also applies to library proxies", async () => {
     expect(
       await separate(
         article(),
         "https://www-sciencedirect-com.proxy.example.org/science/article/1",
       ),
     ).toMatchObject({ issue: "112255", pages: "1-17" });
+  });
+
+  it("keeps the article number in the pages if there is an issue", async () => {
+    expect(await separate(article({ issue: "3" }))).toMatchObject({
+      issue: "3",
+      pages: "112255:1-17",
+    });
+  });
+});
+
+describe("completePages on other websites", () => {
+  const MDPI = "https://www.mdpi.com/2078-2489/14/1/3";
+  const paper = (fields) => ({
+    itemType: "journalArticle",
+    title: "A paper",
+    creators: [],
+    tags: [],
+    attachments: [],
+    volume: "14",
+    issue: "1",
+    pages: "3",
+    ...fields,
+  });
+  const complete = async (item, countPages = async () => 20) => {
+    await completePages([item], MDPI, countPages);
+    return item;
+  };
+
+  it.each(["bibtex", "biblatex"])("exports the paper number and its pages to %s", async (mode) => {
+    const item = await complete(paper(), () => countPdfPages(pdf(20)));
+    const exported = await engine.exportItems([item], mode);
+    expect(exported).toMatch(/\bnumber = \{1\}/);
+    expect(exported).toMatch(/\bpages = \{3:1--20\}/);
+  });
+
+  it.each([
+    [{ itemType: "conferencePaper" }, "3:1-20"],
+    [{ issue: undefined }, "3:1-20"],
+    [{ pages: 3 }, "3:1-20"],
+    [{ pages: "e0112255" }, "e0112255:1-20"],
+  ])("completes papers with %j", async (fields, pages) => {
+    expect(await complete(paper(fields))).toEqual(paper({ ...fields, pages }));
+  });
+
+  it("prefers the length provided by the website", async () => {
+    const countPages = vi.fn();
+    expect(await complete(paper({ numPages: "12" }), countPages)).toMatchObject({
+      pages: "3:1-12",
+    });
+    expect(countPages).not.toHaveBeenCalled();
+  });
+
+  it("keeps the number if the length is unknown or a single page", async () => {
+    vi.spyOn(console, "warn").mockImplementationOnce(() => {});
+    expect(await complete(paper(), () => Promise.reject(new Error("HTTP 403")))).toEqual(paper());
+    expect(await complete(paper(), async () => 1)).toEqual(paper());
+  });
+
+  it.each([
+    [{ pages: "101-117" }],
+    [{ pages: "101–117" }],
+    [{ pages: "3:1–3:20" }],
+    [{ pages: "5, 7" }],
+    [{ pages: "iv" }],
+    [{ pages: undefined }],
+    [{ itemType: "bookSection" }],
+  ])("does not change publications with %j", async (fields) => {
+    const countPages = vi.fn();
+    expect(await complete(paper(fields), countPages)).toEqual(paper(fields));
+    expect(countPages).not.toHaveBeenCalled();
   });
 });
