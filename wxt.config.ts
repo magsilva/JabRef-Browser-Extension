@@ -1,6 +1,8 @@
 import { defineConfig } from "wxt";
 import tailwindcss from "@tailwindcss/vite";
 
+import { rdfPlugin } from "./scripts/rdfPlugin.js";
+
 // See https://wxt.dev/api/config.html
 export default defineConfig({
   // Place source files in the `src` directory
@@ -70,6 +72,6 @@ export default defineConfig({
     ],
   },
   vite: () => ({
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), rdfPlugin()],
   }),
 });
