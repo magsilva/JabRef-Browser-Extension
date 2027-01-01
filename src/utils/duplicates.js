@@ -62,9 +62,10 @@ function surnameOf({ lastName }) {
   return words.findLast(({ text }) => !NAME_SUFFIX.test(text))?.text;
 }
 
-function authorsCondition({ creators = [] }) {
+function authorsCondition({ itemType, creators = [] }) {
   const isEditor = ({ creatorType }) => creatorType === "editor";
-  const isAuthor = ({ creatorType }) => !creatorType || creatorType === "author";
+  const isAuthor = ({ creatorType }) =>
+    !creatorType || creatorType === "author" || creatorType === "programmer";
   const authors = creators.filter(isAuthor);
   const field = authors.length ? "author" : "editor";
   const surnames = (authors.length ? authors : creators.filter(isEditor))
@@ -75,7 +76,8 @@ function authorsCondition({ creators = [] }) {
   const [first, ...others] = [...new Set(surnames)].map(
     (surname) => `${field} =~ ${quote(`(^|[^a-z])${spell(surname)}([^a-z]|$)`)}`,
   );
-  if (!others.length) return first;
+  // Software gets new contributors over time
+  if (!others.length || itemType === "computerProgram") return first;
   // The entry in the library may not list all of them
   return `${first} AND ${anyOf([`${field} =~ "and others$"`, `(${others.join(" AND ")})`])}`;
 }

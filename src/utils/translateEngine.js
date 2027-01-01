@@ -6,6 +6,7 @@ import {
   unprotectPluralEndings,
 } from "./properNames.js";
 import { withoutRedundantUrl } from "./redundantUrl.js";
+import { addHowPublished } from "./software.js";
 import { TranslateWeb } from "./translateWeb.js";
 import "./setupZotero.js";
 import "../../sources/zotero-translate/src/translator.js";
@@ -68,7 +69,7 @@ export async function exportItems(items, mode = "bibtex", properNames = DEFAULT_
   translate.setTranslator(translatorId);
   await translate.translate();
   const bibtex = writeCitationCounts(translate.string, items);
-  return unprotectPluralEndings(protectNamesInTitles(bibtex, properNames));
+  return addHowPublished(unprotectPluralEndings(protectNamesInTitles(bibtex, properNames)));
 }
 
 /**

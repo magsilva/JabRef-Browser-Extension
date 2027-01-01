@@ -594,8 +594,9 @@ export default defineBackground({
           });
           var tab = tabs[0];
           var info = await getTabInfo(tab);
-          if (info?.error) {
-            // The page may not have been ready back then
+          const isUnknown = info && !info.isPDF && !info.translatorsInfo?.length;
+          if (info?.error || isUnknown) {
+            // The page may not have been ready back then, or has changed since
             installInTab(tab);
             info = await getTabInfo(tab);
           }
