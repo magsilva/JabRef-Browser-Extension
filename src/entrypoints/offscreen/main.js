@@ -89,11 +89,25 @@ async function loadPdf({ url }) {
   }
 }
 
+async function countPages({ blobUrl }) {
+  try {
+    return { pages: await countPdfPagesOfBlobUrl(blobUrl) };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
 async function releasePdf({ blobUrl }) {
   URL.revokeObjectURL(blobUrl);
 }
 
-const HANDLERS = { runTranslators, exportItems: runExport, fetchPdf: loadPdf, releasePdf };
+const HANDLERS = {
+  runTranslators,
+  exportItems: runExport,
+  fetchPdf: loadPdf,
+  countPages,
+  releasePdf,
+};
 
 browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const handler = HANDLERS[msg?.type];

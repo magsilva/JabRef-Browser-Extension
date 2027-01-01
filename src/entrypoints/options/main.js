@@ -78,6 +78,7 @@ async function restoreOptions() {
     savePdfs: true,
     takeSnapshots: false,
     retrieveCitationCounts: false,
+    citationCountSource: "crossref",
     linkJournals: true,
     skipDuplicates: true,
     httpPort: DEFAULT_PORT,
@@ -88,6 +89,7 @@ async function restoreOptions() {
   console.log("savePdfs = " + options.savePdfs);
   console.log("takeSnapshots = " + options.takeSnapshots);
   console.log("retrieveCitationCounts = " + options.retrieveCitationCounts);
+  console.log("citationCountSource = " + options.citationCountSource);
   console.log("linkJournals = " + options.linkJournals);
   console.log("skipDuplicates = " + options.skipDuplicates);
   console.log("httpPort = " + options.httpPort);
@@ -106,11 +108,9 @@ async function restoreOptions() {
   } else {
     document.getElementById("snapshotsOff").checked = true;
   }
-  if (options.retrieveCitationCounts) {
-    document.getElementById("retrieveCitationCountsOn").checked = true;
-  } else {
-    document.getElementById("retrieveCitationCountsOff").checked = true;
-  }
+  document.getElementById("citationCounts").value = options.retrieveCitationCounts
+    ? options.citationCountSource
+    : "off";
   if (options.linkJournals) {
     document.getElementById("linkJournalsOn").checked = true;
   } else {
@@ -136,7 +136,7 @@ function saveOptions() {
   }
   var savePdfs = document.getElementById("savePdfsOn").checked;
   var takeSnapshots = document.getElementById("snapshotsOn").checked;
-  var retrieveCitationCounts = document.getElementById("retrieveCitationCountsOn").checked;
+  var citationCounts = document.getElementById("citationCounts").value;
   var linkJournals = document.getElementById("linkJournalsOn").checked;
   var skipDuplicates = document.getElementById("skipDuplicatesOn").checked;
   var port = document.getElementById("portInput").value;
@@ -144,7 +144,9 @@ function saveOptions() {
     exportMode: exportMode,
     savePdfs: savePdfs,
     takeSnapshots: takeSnapshots,
-    retrieveCitationCounts: retrieveCitationCounts,
+    retrieveCitationCounts: citationCounts !== "off",
+    // Keep the source while the retrieval is turned off
+    ...(citationCounts !== "off" && { citationCountSource: citationCounts }),
     linkJournals: linkJournals,
     skipDuplicates: skipDuplicates,
     httpPort: port,
@@ -185,12 +187,7 @@ async function init() {
   document.getElementById("snapshotsOn").addEventListener("change", () => saveOptions());
   document.getElementById("snapshotsOff").addEventListener("change", () => saveOptions());
 
-  document
-    .getElementById("retrieveCitationCountsOn")
-    .addEventListener("change", () => saveOptions());
-  document
-    .getElementById("retrieveCitationCountsOff")
-    .addEventListener("change", () => saveOptions());
+  document.getElementById("citationCounts").addEventListener("change", () => saveOptions());
 
   document.getElementById("linkJournalsOn").addEventListener("change", () => saveOptions());
   document.getElementById("linkJournalsOff").addEventListener("change", () => saveOptions());

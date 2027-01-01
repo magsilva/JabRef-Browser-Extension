@@ -166,6 +166,26 @@ If an imported entry has a DOI, `url` and `urldate` are omitted, because the DOI
 If the importer of the website does not find any, the extension looks for them in the metadata of the page and in sections such as "Keywords" or "Author Tags".
 Publications without keywords on their page have no `keywords` field.
 
+### Article numbers of ScienceDirect
+
+ScienceDirect provides the number of an article as its page, e.g. `pages = {112255}`.
+If such an article has no `number`, the article number is exported as `number`, and `pages` is determined from the PDF: an article whose PDF has 17 pages gets `pages = {1--17}`.
+
+- If the PDF cannot be downloaded, e.g. because you have no access to it, the article has no `pages`.
+- The PDF is downloaded for this even if "Save PDF files" is off. It is then not saved.
+- Articles with a page range or a `number`, and chapters of books, are not changed.
+
+### Citation counts
+
+If you choose a source for "Retrieve citation counts" in the options of the extension, imported papers get the field `citationcount`, which JabRef 6.0 or later also uses for its own citation counts.
+
+- [Crossref](https://www.crossref.org/) only counts citations from works registered there.
+- [OpenAlex](https://openalex.org/) combines several sources, and also covers DOIs that are not registered with Crossref, e.g. those of arXiv preprints.
+- The numbers of the two sources differ, and are usually lower than those of Google Scholar.
+- Papers without a DOI, or with a DOI that the source does not know, get no `citationcount`.
+- If the source cannot be reached, the papers are imported without it.
+- The extension sends the DOIs of the imported papers to the source. This is why the option is off by default.
+
 ### PDF files
 
 After JabRef has received an entry, the extension downloads the PDF of the publication and asks you where to save it.

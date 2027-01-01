@@ -38,6 +38,10 @@ label {
   text-align: center;
 }
 
+select {
+  font: inherit;
+}
+
 textarea {
   box-sizing: border-box;
   width: 100%;

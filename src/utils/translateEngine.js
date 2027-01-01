@@ -1,3 +1,4 @@
+import { writeCitationCounts } from "./citationCountField.js";
 import { addMissingKeywords } from "./keywords.js";
 import {
   DEFAULT_PROPER_NAMES,
@@ -67,9 +68,8 @@ export async function exportItems(items, mode = "bibtex", properNames = DEFAULT_
   translate.setItems(items.map(withoutRedundantUrl));
   translate.setTranslator(translatorId);
   await translate.translate();
-  return addHowPublished(
-    unprotectPluralEndings(protectNamesInTitles(translate.string, properNames)),
-  );
+  const bibtex = writeCitationCounts(translate.string, items);
+  return addHowPublished(unprotectPluralEndings(protectNamesInTitles(bibtex, properNames)));
 }
 
 /**
