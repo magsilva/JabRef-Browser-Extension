@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { separateArticleNumbers } from "../src/utils/articleNumbers.js";
+import { countPdfPages } from "../src/utils/pdfPages.js";
 import { setupTranslationContext } from "../src/utils/translationContext.js";
 
 const resolveUrl = (file) => {
@@ -102,5 +104,79 @@ describe("ScienceDirect", () => {
       page(`<meta name="citation_pdf_url" content="${PDF_PAGE_URL}">`),
     );
     expect(item.attachments.map(({ url }) => url)).toContain(PDF_URL);
+  });
+});
+
+// A PDF without cross-reference table, which the library has to rebuild
+function pdf(pages) {
+  const ids = Array.from({ length: pages }, (_, index) => index + 3);
+  const objects = ids.map((id) => `${id} 0 obj <</Type /Page /Parent 2 0 R>> endobj\n`);
+  return new TextEncoder().encode(
+    `%PDF-1.4
+1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj
+2 0 obj <</Type /Pages /Count ${pages} /Kids [${ids.map((id) => `${id} 0 R`).join(" ")}]>> endobj
+${objects.join("")}trailer <</Root 1 0 R>>
+%%EOF`,
+  ).buffer;
+}
+
+describe("countPdfPages", () => {
+  it("returns the number of pages", async () => {
+    expect(await countPdfPages(pdf(17))).toBe(17);
+    expect(await countPdfPages(pdf(1))).toBe(1);
+  });
+
+  it("rejects broken files", async () => {
+    await expect(countPdfPages(new TextEncoder().encode("%PDF-1.4").buffer)).rejects.toThrow();
+  });
+});
+
+describe("separateArticleNumbers", () => {
+  const article = (fields) => ({ itemType: "journalArticle", pages: "112255", ...fields });
+  const separate = async (item, url = URL_, countPages = async () => 17) => {
+    await separateArticleNumbers([item], url, countPages);
+    return item;
+  };
+
+  it.each(["bibtex", "biblatex"])(
+    "exports the article number and the pages to %s",
+    async (mode) => {
+      const [item] = await importPage(page());
+      await separate(item, URL_, () => countPdfPages(pdf(17)));
+      const exported = await engine.exportItems([item], mode);
+      expect(exported).toMatch(/\bnumber = \{112255\}/);
+      expect(exported).toMatch(/\bpages = \{1--17\}/);
+    },
+  );
+
+  it("omits the pages if the PDF is not available", async () => {
+    vi.spyOn(console, "warn").mockImplementationOnce(() => {});
+    const [item] = await importPage(page());
+    await separate(item, URL_, () => Promise.reject(new Error("HTTP 403")));
+    const exported = await engine.exportItems([item]);
+    expect(exported).toMatch(/\bnumber = \{112255\}/);
+    expect(exported).not.toMatch(/\bpages\b/);
+  });
+
+  it.each([
+    [{ issue: "3" }],
+    [{ pages: "101-117" }],
+    [{ pages: "e0112255" }],
+    [{ pages: undefined }],
+    [{ itemType: "bookSection", pages: "12" }],
+  ])("does not change articles with %j", async (fields) => {
+    const countPages = vi.fn();
+    expect(await separate(article(fields), URL_, countPages)).toEqual(article(fields));
+    expect(countPages).not.toHaveBeenCalled();
+  });
+
+  it("only applies to ScienceDirect, also through a library proxy", async () => {
+    expect(await separate(article(), "https://dl.acm.org/doi/10.1145/1")).toEqual(article());
+    expect(
+      await separate(
+        article(),
+        "https://www-sciencedirect-com.proxy.example.org/science/article/1",
+      ),
+    ).toMatchObject({ issue: "112255", pages: "1-17" });
   });
 });
