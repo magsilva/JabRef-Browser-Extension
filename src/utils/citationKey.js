@@ -2,6 +2,8 @@
  * Generates citation keys from the names of the authors and the year of publication.
  */
 
+import { buildSoftwareKey } from "./software.js";
+
 // Letters that Unicode does not decompose into a base letter and an accent
 const BASE_LETTERS = {
   ß: "ss",
@@ -63,8 +65,11 @@ function authorsOf({ creators = [] }) {
  * - One author: `FirstName.LastName:Year`
  * - Two authors: `FirstName.LastName-FirstName.LastName:Year`
  * - More authors: `FirstName.LastName-etal:Year` with the names of the first author
+ * - Software: `software-Name`, regardless of its authors and year
  */
 export function buildCitationKey(item) {
+  if (item.itemType === "computerProgram") return buildSoftwareKey(item);
+
   const authors = authorsOf(item);
   const year = item.date?.match(/(?<!\d)\d{4}(?!\d)/)?.[0];
   if (!authors.length || !year) return undefined;

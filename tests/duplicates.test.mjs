@@ -183,3 +183,25 @@ it("treats items as new if JabRef cannot be asked", async () => {
   expect(await find()).toBeUndefined();
   expect(console.warn).toHaveBeenCalledTimes(2);
 });
+
+it("finds software by its name and first author", async () => {
+  const software = {
+    itemType: "computerProgram",
+    title: "pytest-xflaky",
+    DOI: undefined,
+    creators: ["Ariede", "Newcomer", "others"].map((lastName) => ({
+      lastName,
+      creatorType: "programmer",
+    })),
+  };
+  const existing = {
+    type: "misc",
+    key: "software-pytest-xflaky",
+    title: "pytest-xflaky",
+    author: "Caio Ariede",
+  };
+  openInJabRef([existing]);
+  expect(await find(software, "misc")).toEqual({ key: existing.key, criterion: "title" });
+  openInJabRef([{ ...existing, author: "Jane Doe" }]);
+  expect(await find(software, "misc")).toBeUndefined();
+});
