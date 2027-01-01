@@ -273,7 +273,7 @@ export default defineBackground({
     Returns whether JabRef accepted the entry.
     */
     async function sendBibTexToJabRef(bibtex) {
-      await browser.runtime.sendMessage({ onSendToJabRef: "sendToJabRefStarted" });
+      await notifyPopup({ onSendToJabRef: "sendToJabRefStarted" });
       console.log("JabRef: Send BibTeX to JabRef: %o", bibtex);
 
       try {
@@ -321,7 +321,37 @@ export default defineBackground({
       return fetchPdfAsBlobUrl(url);
     }
 
-    async function releasePdf(blobUrl) {
+    /*
+    Returns the local address of the first PDF of the file that is available. It is downloaded only
+    once, no matter how often this is called.
+    */
+    function getPdf(file, tabId) {
+      file.download ??= downloadFirstPdf(file.urls, tabId);
+      return file.download;
+    }
+
+    async function downloadFirstPdf(urls, tabId) {
+      let firstError;
+      for (const url of urls) {
+        try {
+          return await downloadPdf(url, tabId);
+        } catch (error) {
+          console.warn(`JabRef: Could not download ${url}`, error);
+          firstError ??= error;
+        }
+      }
+      throw firstError ?? new Error("The website provides no PDF");
+    }
+
+    /*
+    Frees the memory of the PDF if it was downloaded.
+    */
+    async function releasePdf(file) {
+      const { download } = file;
+      if (!download) return;
+      delete file.download;
+      const blobUrl = await download.catch(() => undefined);
+      if (!blobUrl) return;
       if (browser.offscreen) {
         await browser.runtime.sendMessage({ type: "releasePdf", blobUrl });
       } else {
@@ -329,28 +359,23 @@ export default defineBackground({
       }
     }
 
-    /*
-    Saves the first of the PDFs that is available. Returns false if the user cancels.
-    */
-    async function savePdfFile(urls, filename, tabId) {
-      let blobUrl, firstError;
-      for (const url of urls) {
-        try {
-          blobUrl = await downloadPdf(url, tabId);
-          break;
-        } catch (error) {
-          console.warn(`JabRef: Could not download ${url}`, error);
-          firstError ??= error;
-        }
-      }
-      if (!blobUrl) throw firstError;
+    async function countPages(file, tabId) {
+      if (file.urls.length) await notifyPopup({ onSavePdf: "downloading" });
+      const blobUrl = await getPdf(file, tabId);
+      if (!browser.offscreen) return countPdfPagesOfBlobUrl(blobUrl);
+      // Service workers cannot load the PDF library
+      const { pages, error } = await browser.runtime.sendMessage({ type: "countPages", blobUrl });
+      if (error) throw new Error(error);
+      return pages;
+    }
 
-      try {
-        await notifyPopup({ onSavePdf: "choosing" });
-        return await saveWithDialog(blobUrl, filename);
-      } finally {
-        await releasePdf(blobUrl);
-      }
+    /*
+    Returns false if the user cancels.
+    */
+    async function savePdfFile(file, tabId) {
+      const blobUrl = await getPdf(file, tabId);
+      await notifyPopup({ onSavePdf: "choosing" });
+      return saveWithDialog(blobUrl, file.filename);
     }
 
     /*
@@ -362,14 +387,17 @@ export default defineBackground({
       if (!savePdfs) return true;
 
       const failures = [];
-      for (const { title, urls, filename } of files) {
+      for (const file of files) {
+        const { title, urls } = file;
         if (!urls.length) continue;
         try {
           await notifyPopup({ onSavePdf: "downloading" });
-          if (!(await savePdfFile(urls, filename, tabId))) break;
+          if (!(await savePdfFile(file, tabId))) break;
         } catch (error) {
           console.warn("JabRef: Could not save the PDF", error);
           failures.push({ title, url: urls[0], error: error.message });
+        } finally {
+          await releasePdf(file);
         }
       }
       if (failures.length) await notifyPopup({ pdfsNotSaved: failures });
@@ -614,29 +642,37 @@ export default defineBackground({
           const { url, items } = message;
           const conversionMode = await getConversionMode();
           const { newItems, duplicates } = await separateDuplicates(items, conversionMode);
-          let sent = false;
-          if (newItems.length || !duplicates.length) {
-            await prepareForExport(newItems);
-            await browser.runtime.sendMessage({ onConvertToBibtex: "convertStarted" });
-            const bib = await exportForJabRef(newItems, conversionMode);
-            console.debug("JabRef: Exported BibTeX: %o", bib);
-            sent = await sendBibTexToJabRef(bib);
-          }
-          if (duplicates.length) {
-            console.log("JabRef: Not sent, as already in the library: %o", duplicates);
-            await notifyPopup({
-              duplicatesFound: duplicates,
-              othersSent: newItems.length > 0,
-            });
-          }
           const files = newItems.map((item) => ({
             title: item.title,
             urls: pdfUrlsOf(item, url),
             filename: pdfFileName(item),
           }));
-          const saved = !sent || (await savePdfFiles(files, sender.tab?.id));
-          // Otherwise, the popup stays open until the user has read the message
-          if (saved && !duplicates.length) await notifyPopup({ popupClose: "close" });
+          const tabId = sender.tab?.id;
+          try {
+            let sent = false;
+            if (newItems.length || !duplicates.length) {
+              await separateArticleNumbers(newItems, url, (item) =>
+                countPages(files[newItems.indexOf(item)], tabId),
+              );
+              await prepareForExport(newItems);
+              await notifyPopup({ onConvertToBibtex: "convertStarted" });
+              const bib = await exportForJabRef(newItems, conversionMode);
+              console.debug("JabRef: Exported BibTeX: %o", bib);
+              sent = await sendBibTexToJabRef(bib);
+            }
+            if (duplicates.length) {
+              console.log("JabRef: Not sent, as already in the library: %o", duplicates);
+              await notifyPopup({
+                duplicatesFound: duplicates,
+                othersSent: newItems.length > 0,
+              });
+            }
+            const saved = !sent || (await savePdfFiles(files, tabId));
+            // Otherwise, the popup stays open until the user has read the message
+            if (saved && !duplicates.length) await notifyPopup({ popupClose: "close" });
+          } finally {
+            for (const file of files) await releasePdf(file);
+          }
         } else if (message.eval) {
           console.debug(
             "JabRef: eval in background.js: %o",
