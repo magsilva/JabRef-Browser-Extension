@@ -166,6 +166,13 @@ If an imported entry has a DOI, `url` and `urldate` are omitted, because the DOI
 If the importer of the website does not find any, the extension looks for them in the metadata of the page and in sections such as "Keywords" or "Author Tags".
 Publications without keywords on their page have no `keywords` field.
 
+### Month of papers at Wiley
+
+Wiley Online Library often provides only the year of a paper. The extension then takes `month` from the date of the journal's issue, which the page shows below the volume and issue.
+
+- An issue for several months, e.g. "January/February 2025", gets the first one.
+- There is no `month` if the page shows none, e.g. for issues such as "Spring 2025" or papers that are not in an issue yet.
+
 ### Papers with a number instead of pages
 
 Some journals and proceedings number their papers instead of their pages, and websites then provide that number as the page, e.g. `pages = {3}`.

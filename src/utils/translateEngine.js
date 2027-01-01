@@ -5,6 +5,7 @@ import {
   protectNamesInTitles,
   unprotectPluralEndings,
 } from "./properNames.js";
+import { addMissingMonth } from "./publicationMonth.js";
 import { withoutRedundantUrl } from "./redundantUrl.js";
 import { addHowPublished } from "./software.js";
 import { TranslateWeb } from "./translateWeb.js";
@@ -51,7 +52,10 @@ export async function createTranslateEngine(location) {
         onTranslatorFallback,
       });
       // On a list of publications, the page does not describe the imported one
-      if (translators[0].itemType !== "multiple") addMissingKeywords(result.items, doc);
+      if (translators[0].itemType !== "multiple") {
+        addMissingKeywords(result.items, doc);
+        addMissingMonth(result.items, doc);
+      }
       return result;
     },
   };
